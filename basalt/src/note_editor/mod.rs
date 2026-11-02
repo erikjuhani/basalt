@@ -288,6 +288,11 @@ fn operate_lines<'a>(
 }
 
 fn motion_to<'a>(state: &mut NoteEditorState, offset: usize) -> Option<AppMessage<'a>> {
+    let offset = if state.vim_mode() && !state.insert_mode() {
+        motion::clamp_cursor(&state.content, offset)
+    } else {
+        offset
+    };
     state.jump_to_offset(offset);
     select_at_cursor(state)
 }
@@ -935,6 +940,16 @@ mod tests {
             None
         );
         assert_eq!(state.pending_operator(), Some(Operator::Yank));
+    }
+
+    #[test]
+    fn test_word_forward_clamps_at_line_end() {
+        let mut state = vim_edit_state("foo bar baz\n");
+        let size = Size::new(40, 10);
+
+        update(Message::CursorLineEnd, size, &mut state);
+        update(Message::CursorWordForward, size, &mut state);
+        assert_eq!(state.cursor.source_offset(), 10);
     }
 
     #[test]

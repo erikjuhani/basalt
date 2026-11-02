@@ -83,6 +83,14 @@ pub fn line_end(content: &str, offset: usize) -> usize {
         .map_or(start, |(i, _)| start + i)
 }
 
+pub fn clamp_cursor(content: &str, offset: usize) -> usize {
+    let offset = match content.strip_suffix('\n') {
+        Some(body) if offset > body.len() => body.len(),
+        _ => offset.min(content.len()),
+    };
+    offset.min(line_end(content, offset))
+}
+
 pub fn first_nonblank(content: &str, offset: usize) -> usize {
     let start = line_start(content, offset);
     let end = line_end_exclusive(content, offset);
@@ -641,6 +649,17 @@ mod tests {
         assert_eq!(word_forward(text, 4, false), 8); // 'baz'
                                                      // WORD mode skips the punctuation as part of the word.
         assert_eq!(word_forward(text, 0, true), 8); // 'baz'
+    }
+
+    #[test]
+    fn clamp_cursor_pulls_back_from_line_and_buffer_ends() {
+        assert_eq!(clamp_cursor("foo bar baz\n", 12), 10);
+        assert_eq!(clamp_cursor("foo bar baz", 11), 10);
+        assert_eq!(clamp_cursor("foo\nbar", 3), 2);
+        assert_eq!(clamp_cursor("foo\n\nbar", 4), 4);
+        assert_eq!(clamp_cursor("foo\n\n", 5), 4);
+        assert_eq!(clamp_cursor("", 0), 0);
+        assert_eq!(clamp_cursor("foo bar", 4), 4);
     }
 
     #[test]
