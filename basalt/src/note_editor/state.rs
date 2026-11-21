@@ -415,6 +415,10 @@ impl<'a> NoteEditorState<'a> {
         self.text_buffer.as_ref()
     }
 
+    pub fn editing_block(&self) -> Option<usize> {
+        self.editing_block
+    }
+
     pub fn filepath(&self) -> &Path {
         &self.filepath
     }

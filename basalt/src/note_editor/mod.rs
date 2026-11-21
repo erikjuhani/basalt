@@ -949,7 +949,33 @@ mod tests {
 
         update(Message::CursorLineEnd, size, &mut state);
         update(Message::CursorWordForward, size, &mut state);
-        assert_eq!(state.cursor.source_offset(), 10);
+        assert_eq!(
+            state.cursor.source_offset(),
+            10,
+            "w on the last word stays on 'z', not past the row"
+        );
+    }
+
+    #[test]
+    fn test_motion_onto_blank_separator_stays_consistent() {
+        for message in [Message::CursorWordForward, Message::ParagraphForward] {
+            let mut state = vim_edit_state("first para\n\nsecond para\n");
+            let size = Size::new(40, 10);
+
+            update(Message::CursorLineEnd, size, &mut state);
+            update(message.clone(), size, &mut state);
+
+            assert_eq!(
+                state.cursor.source_offset(),
+                11,
+                "{message:?} rests on the blank separator line"
+            );
+            assert_eq!(
+                state.editing_block(),
+                Some(state.current_block_idx()),
+                "{message:?}: the raw block matches the block the cursor sits in"
+            );
+        }
     }
 
     #[test]
