@@ -35,7 +35,7 @@ Add `|width` or `|widthxheight` to size an image in pixels, matching Obsidian: `
 
 `j` and `k` move by whole line, so a soft-wrapped line counts once. `gk` and `gj` move by visible row instead.
 
-In read view, `]` and `[` move the cursor from link to link and highlight the selected one. When the cursor is not on a link, `Enter` follows the first link on its line. These two keys are bound under `read_key_bindings` in `[note_editor]`, which only apply in read view.
+In read view, `]` and `[` move the cursor from link to link and highlight the selected one. When the cursor is not on a link, `Enter` follows the first link on its line. These two keys are bound under `read_key_bindings` in `[note_editor]`, which only apply in read view. With `vim_mode`, `]o` and `[o` move the cursor from link to link in normal mode.
 
 Following a wiki-link opens the note it names and creates that note when it does not exist. Following a plain URL opens your browser.
 
