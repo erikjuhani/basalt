@@ -71,8 +71,8 @@
 #   wikilink's note (creating it if missing) or opens a URL in the browser.
 #   In read view, follows the first link on the cursor's line when the
 #   cursor is not on a link
-# note_editor_next_link: moves the read view cursor to the next link
-# note_editor_previous_link: moves the read view cursor to the previous link
+# note_editor_next_link: moves the cursor to the next link
+# note_editor_previous_link: moves the cursor to the previous link
 
 # Experimental note editor commands:
 # note_editor_experimental_set_edit_view: changes to edit view

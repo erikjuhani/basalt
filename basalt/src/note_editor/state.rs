@@ -330,9 +330,6 @@ impl<'a> NoteEditorState<'a> {
     }
 
     pub fn jump_to_link(&mut self, forward: bool) {
-        if self.is_editing() {
-            return;
-        }
         let offset = self.cursor.source_offset();
         let links = self.link_sources();
         let target = match forward {
