@@ -229,7 +229,7 @@ pub fn rename_note(note: Note, new_name: &str) -> result::Result<Note, Error> {
     let new_name = new_name
         .trim_start_matches(path::MAIN_SEPARATOR)
         .trim_end_matches(".md");
-    let new_path = parent.join(new_name).with_extension("md");
+    let new_path = parent.join(format!("{new_name}.md"));
 
     if fs::exists(&new_path)? {
         return Err(Error::Io(std::io::ErrorKind::AlreadyExists.into()));
@@ -421,7 +421,7 @@ pub fn create_note<T: AsRef<Path>>(path: T, name: &str) -> result::Result<Note, 
     let name = name.trim_start_matches(path::MAIN_SEPARATOR);
     let path = path.as_ref();
 
-    let base_path = path.join(name).with_extension("md");
+    let base_path = path.join(name);
     if let Some(parent_dir) = base_path.parent() {
         // Create necessary directory structures if we pass dir separated name like
         // /vault/notes/sub-notes/name.md
@@ -494,7 +494,7 @@ pub fn create_untitled_note<T: AsRef<Path>>(path: T) -> result::Result<Note, Err
 /// #
 /// let vault = Vault { path: tmp_path.to_path_buf(), ..Default::default() };
 /// let note_name = "Arbitrary Name";
-/// # fs::write(tmp_path.join(note_name).with_extension("md"), "")?;
+/// # fs::write(tmp_path.join(format!("{note_name}.md")), "")?;
 ///
 /// let (name, path) = obsidian::vault::find_available_path_name(&vault.path, note_name, Some("md"))?;
 /// assert_eq!(&name, "Arbitrary Name 1");
@@ -526,10 +526,13 @@ pub fn find_available_path_name<T: AsRef<Path>>(
     extension: Option<&str>,
 ) -> result::Result<(String, PathBuf), Error> {
     let name = name.trim_start_matches(path::MAIN_SEPARATOR);
+    let name = extension
+        .and_then(|ext| name.strip_suffix(&format!(".{ext}")))
+        .unwrap_or(name);
     let path = path.as_ref();
 
     let name_to_path = |name: &str| match extension {
-        Some(ext) => path.join(name).with_extension(ext),
+        Some(ext) => path.join(format!("{name}.{ext}")),
         None => path.join(name),
     };
 
@@ -789,5 +792,55 @@ mod tests {
 
         assert_eq!(names(&vault.entries()), ["note"]);
         assert!(vault.find_note("old").is_some());
+    }
+
+    #[test]
+    fn find_available_path_name_keeps_dots_in_name() {
+        let dir = tempdir().unwrap();
+        let find = || find_available_path_name(dir.path(), "57.02 Notes", Some("md")).unwrap();
+
+        assert_eq!(
+            find(),
+            ("57.02 Notes".to_string(), dir.path().join("57.02 Notes.md"))
+        );
+
+        fs::write(dir.path().join("57.02 Notes.md"), "").unwrap();
+        assert_eq!(
+            find(),
+            (
+                "57.02 Notes 1".to_string(),
+                dir.path().join("57.02 Notes 1.md")
+            )
+        );
+    }
+
+    #[test]
+    fn find_available_path_name_strips_extension_from_name() {
+        let dir = tempdir().unwrap();
+        assert_eq!(
+            find_available_path_name(dir.path(), "Note.md", Some("md")).unwrap(),
+            ("Note".to_string(), dir.path().join("Note.md"))
+        );
+    }
+
+    #[test]
+    fn create_note_keeps_dots_in_name() {
+        let dir = tempdir().unwrap();
+        let note = create_note(dir.path(), "57.02 Notes").unwrap();
+
+        assert_eq!(note.name(), "57.02 Notes");
+        assert_eq!(note.path(), dir.path().join("57.02 Notes.md"));
+        assert!(note.path().exists());
+    }
+
+    #[test]
+    fn rename_note_keeps_dots_in_name() {
+        let dir = tempdir().unwrap();
+        let note = create_note(dir.path(), "Note").unwrap();
+        let note = rename_note(note, "57.02 Notes").unwrap();
+
+        assert_eq!(note.name(), "57.02 Notes");
+        assert_eq!(note.path(), dir.path().join("57.02 Notes.md"));
+        assert!(note.path().exists());
     }
 }
