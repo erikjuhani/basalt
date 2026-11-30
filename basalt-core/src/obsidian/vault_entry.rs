@@ -32,7 +32,8 @@ impl VaultEntry {
         }
     }
 
-    fn path(&self) -> &Path {
+    /// Filesystem path to the entry.
+    pub fn path(&self) -> &Path {
         match self {
             Self::Directory { path, .. } => path,
             Self::File(note) => note.path(),
