@@ -808,6 +808,39 @@ impl Vault {
             }
         }
     }
+
+    /// Deletes `note` by moving it into `.trash` via [`Vault::trash`], returning the trashed
+    /// [`VaultEntry`] so the deletion can be undone with [`Vault::restore`].
+    ///
+    /// # Errors
+    ///
+    /// Returns any error produced by [`Vault::trash`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::fs;
+    /// use tempfile::tempdir;
+    /// use basalt_core::obsidian::{self, directory::Directory, Vault, Error};
+    ///
+    /// let tmp_dir = tempdir()?;
+    /// let vault = Vault { path: tmp_dir.path().to_path_buf(), ..Default::default() };
+    /// let note = obsidian::vault::create_note(&vault.path, "Note")?;
+    /// fs::write(note.path(), "important content")?;
+    ///
+    /// let trashed = vault.delete_note(note.clone())?;
+    /// assert!(!note.path().exists());
+    /// assert_eq!(trashed.path(), vault.path.join(".trash/Note.md"));
+    ///
+    /// let root = Directory::try_from(("vault", vault.path.clone()))?;
+    /// let restored = vault.restore(trashed, &root)?;
+    /// assert_eq!(restored.path(), note.path());
+    /// assert_eq!(fs::read_to_string(restored.path())?, "important content");
+    /// # Ok::<(), Error>(())
+    /// ```
+    pub fn delete_note(&self, note: Note) -> result::Result<VaultEntry, Error> {
+        self.trash(VaultEntry::File(note))
+    }
 }
 
 fn canonical_within(path: &Path, base: &Path, base_canon: &Path) -> result::Result<PathBuf, Error> {
@@ -1320,6 +1353,89 @@ mod tests {
                 .any(|e| e.path() == lv_trashed.path()));
             let lv_restored = linked_vault.restore(lv_trashed, &linked_root).unwrap();
             assert_eq!(lv_restored.path(), lv_note.path());
+        }
+    }
+
+    #[test]
+    fn delete_note_moves_to_trash_preserves_collisions_and_restores() {
+        let dir = tempdir().unwrap();
+        let vault = Vault {
+            path: dir.path().to_path_buf(),
+            ..Default::default()
+        };
+        let notes_dir = create_dir(&vault.path, "notes").unwrap();
+
+        let first = create_note(notes_dir.path(), "Draft").unwrap();
+        fs::write(first.path(), "v1").unwrap();
+        let trashed_first = vault.delete_note(first.clone()).unwrap();
+        assert!(!first.path().exists());
+        assert_eq!(trashed_first.path(), vault.path.join(".trash/Draft.md"));
+
+        let second = create_note(notes_dir.path(), "Draft").unwrap();
+        fs::write(second.path(), "v2").unwrap();
+        let trashed_second = vault.delete_note(second.clone()).unwrap();
+        assert!(!second.path().exists());
+        assert_eq!(trashed_second.path(), vault.path.join(".trash/Draft 1.md"));
+        assert_eq!(fs::read_to_string(trashed_second.path()).unwrap(), "v2");
+
+        let dotted = create_note(notes_dir.path(), "57.02 Café").unwrap();
+        let trashed_dotted = vault.delete_note(dotted).unwrap();
+        assert_eq!(
+            trashed_dotted.path(),
+            vault.path.join(".trash/57.02 Café.md")
+        );
+        assert_eq!(vault.trashed().unwrap().len(), 3);
+
+        let restored = vault.restore(trashed_first, &notes_dir).unwrap();
+        assert_eq!(restored.path(), first.path());
+        assert_eq!(fs::read_to_string(restored.path()).unwrap(), "v1");
+        assert_eq!(vault.trashed().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn delete_note_rejects_outside_missing_and_invalid_notes() {
+        let dir = tempdir().unwrap();
+        let vault = Vault {
+            path: dir.path().join("vault"),
+            ..Default::default()
+        };
+        fs::create_dir(&vault.path).unwrap();
+
+        let outside = dir.path().join("outside.md");
+        fs::write(&outside, "").unwrap();
+        assert!(matches!(
+            vault.delete_note(Note::new_unchecked("outside", &outside)),
+            Err(Error::InvalidPathName(_))
+        ));
+        assert!(matches!(
+            vault.delete_note(Note::new_unchecked("Missing", &vault.path.join("Missing.md"))),
+            Err(Error::Io(err)) if err.kind() == io::ErrorKind::NotFound
+        ));
+
+        let folder = create_dir(&vault.path, "Folder").unwrap();
+        assert!(matches!(
+            vault.delete_note(Note::new_unchecked("Folder", folder.path())),
+            Err(Error::Io(err)) if err.kind() == io::ErrorKind::IsADirectory
+        ));
+
+        let note = create_note(&vault.path, "Note").unwrap();
+        let VaultEntry::File(trashed_note) = vault.delete_note(note).unwrap() else {
+            panic!("expected file");
+        };
+        assert!(matches!(
+            vault.delete_note(trashed_note),
+            Err(Error::InvalidPathName(_))
+        ));
+
+        #[cfg(unix)]
+        {
+            let target = create_note(&vault.path, "Target").unwrap();
+            let link = vault.path.join("Link.md");
+            std::os::unix::fs::symlink(target.path(), &link).unwrap();
+            assert!(matches!(
+                vault.delete_note(Note::new_unchecked("Link", &link)),
+                Err(Error::InvalidPathName(_))
+            ));
         }
     }
 }
