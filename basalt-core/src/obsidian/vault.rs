@@ -759,6 +759,10 @@ impl Vault {
 
     /// Restores a trashed entry from `.trash` into `to` and returns the restored [`VaultEntry`].
     ///
+    /// The entry keeps its name in `.trash`. [`Vault::trash`] records no original name or
+    /// location, so an entry that got a numbered suffix on a name collision in `.trash`, such as
+    /// `Note 1.md`, is restored as `Note 1.md`. The caller keeps track of where to restore it.
+    ///
     /// # Errors
     ///
     /// Returns an error if `entry` is not inside `.trash`, `to` is outside the vault, inside
