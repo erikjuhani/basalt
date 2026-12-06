@@ -720,23 +720,26 @@ impl Vault {
     /// ```
     pub fn trash(&self, entry: VaultEntry) -> result::Result<VaultEntry, Error> {
         let vault_root = self.path.canonicalize()?;
-        let trash_canon = vault_root.join(TRASH_DIR);
-        let src = entry.path();
-        let resolved = canonical_within(src, &self.path, &vault_root)?;
-        if resolved == vault_root || resolved == trash_canon || resolved.starts_with(&trash_canon) {
-            return Err(Error::InvalidPathName(src.to_path_buf()));
+        let path = entry.path();
+        let resolved = canonical_within(path, &self.path, &vault_root)?;
+        if resolved == vault_root || resolved.starts_with(vault_root.join(TRASH_DIR)) {
+            return Err(Error::InvalidPathName(path.to_path_buf()));
         }
+        ensure_entry_kind(&entry)?;
 
-        let ext = check_vault_entry(&entry)?.map(str::to_owned);
         let trash_dir = self.path.join(TRASH_DIR);
-        if !is_trash_dir(&trash_dir)? {
-            fs::create_dir_all(&trash_dir)?;
+        if !dir_exists(&trash_dir)? {
+            fs::create_dir(&trash_dir)?;
         }
 
-        let (_, dest) =
-            find_available_path_name(&trash_dir, &basename(src, None)?, ext.as_deref())?;
-        fs::rename(src, &dest)?;
-        VaultEntry::try_from(dest.as_path())
+        let extension = match &entry {
+            VaultEntry::File(_) => path.extension().and_then(|extension| extension.to_str()),
+            VaultEntry::Directory { .. } => None,
+        };
+        let (_, destination) =
+            find_available_path_name(&trash_dir, &basename(path, None)?, extension)?;
+        fs::rename(path, &destination)?;
+        VaultEntry::try_from(destination.as_path())
     }
 
     /// Lists entries currently in `.trash`, sorted by file name.
@@ -747,13 +750,13 @@ impl Vault {
     /// walked.
     pub fn trashed(&self) -> result::Result<Vec<VaultEntry>, Error> {
         let trash_dir = self.path.join(TRASH_DIR);
-        if !is_trash_dir(&trash_dir)? {
+        if !dir_exists(&trash_dir)? {
             return Ok(Vec::new());
         }
 
         match VaultEntry::walk(&trash_dir, |_, _| false)? {
             VaultEntry::Directory { entries, .. } => Ok(entries),
-            _ => Err(Error::Io(io::ErrorKind::NotADirectory.into())),
+            VaultEntry::File(_) => Err(Error::Io(io::ErrorKind::NotADirectory.into())),
         }
     }
 
@@ -785,20 +788,19 @@ impl Vault {
     /// ```
     pub fn restore(&self, entry: VaultEntry, to: &Directory) -> result::Result<VaultEntry, Error> {
         let vault_root = self.path.canonicalize()?;
-        let trash_canon = vault_root.join(TRASH_DIR);
-        let src = entry.path();
-        if canonical_within(src, &self.path.join(TRASH_DIR), &trash_canon)? == trash_canon {
-            return Err(Error::InvalidPathName(src.to_path_buf()));
+        let trash_root = vault_root.join(TRASH_DIR);
+        let path = entry.path();
+        if canonical_within(path, &self.path.join(TRASH_DIR), &trash_root)? == trash_root {
+            return Err(Error::InvalidPathName(path.to_path_buf()));
         }
 
-        let resolved_to = canonical_within(to.path(), &self.path, &vault_root)?;
-        if resolved_to == trash_canon || resolved_to.starts_with(&trash_canon) {
+        if canonical_within(to.path(), &self.path, &vault_root)?.starts_with(&trash_root) {
             return Err(Error::InvalidPathName(to.path().to_path_buf()));
         }
 
-        check_vault_entry(&entry)?;
-        let to_meta = fs::symlink_metadata(to.path())?;
-        if to.path() != self.path && to_meta.file_type().is_symlink() {
+        ensure_entry_kind(&entry)?;
+        let is_symlink = fs::symlink_metadata(to.path())?.file_type().is_symlink();
+        if is_symlink && to.path() != self.path {
             return Err(Error::InvalidPathName(to.path().to_path_buf()));
         }
         if !to.path().is_dir() {
@@ -844,23 +846,21 @@ fn canonical_within(
         .ok_or_else(invalid)
 }
 
-fn check_vault_entry(entry: &VaultEntry) -> result::Result<Option<&str>, Error> {
+fn ensure_entry_kind(entry: &VaultEntry) -> result::Result<(), Error> {
     let path = entry.path();
-    let meta = fs::symlink_metadata(path)?;
-    if meta.file_type().is_symlink() {
-        return Err(Error::InvalidPathName(path.to_path_buf()));
-    }
+    let metadata = fs::symlink_metadata(path)?;
     match entry {
-        VaultEntry::File(n) if meta.is_file() => Ok(n.path().extension().and_then(|e| e.to_str())),
+        _ if metadata.file_type().is_symlink() => Err(Error::InvalidPathName(path.to_path_buf())),
+        VaultEntry::File(_) if metadata.is_file() => Ok(()),
         VaultEntry::File(_) => Err(Error::Io(io::ErrorKind::IsADirectory.into())),
-        VaultEntry::Directory { .. } if meta.is_dir() => Ok(None),
+        VaultEntry::Directory { .. } if metadata.is_dir() => Ok(()),
         VaultEntry::Directory { .. } => Err(Error::Io(io::ErrorKind::NotADirectory.into())),
     }
 }
 
-fn is_trash_dir(trash_dir: &Path) -> result::Result<bool, Error> {
-    match fs::symlink_metadata(trash_dir) {
-        Ok(meta) if meta.is_dir() => Ok(true),
+fn dir_exists(path: &Path) -> result::Result<bool, Error> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_dir() => Ok(true),
         Ok(_) => Err(Error::Io(io::ErrorKind::NotADirectory.into())),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
         Err(err) => Err(err.into()),
