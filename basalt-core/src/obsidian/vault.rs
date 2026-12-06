@@ -815,29 +815,33 @@ impl Vault {
     }
 }
 
-fn canonical_within(path: &Path, base: &Path, base_canon: &Path) -> result::Result<PathBuf, Error> {
-    let rel = path
+fn canonical_within(
+    path: &Path,
+    base: &Path,
+    canonical_base: &Path,
+) -> result::Result<PathBuf, Error> {
+    let invalid = || Error::InvalidPathName(path.to_path_buf());
+    let relative = path
         .strip_prefix(base)
-        .or_else(|_| path.strip_prefix(base_canon))
-        .map_err(|_| Error::InvalidPathName(path.to_path_buf()))?;
-    if rel.components().any(|c| matches!(c, Component::ParentDir)) {
-        return Err(Error::InvalidPathName(path.to_path_buf()));
+        .or_else(|_| path.strip_prefix(canonical_base))
+        .map_err(|_| invalid())?;
+    if relative
+        .components()
+        .any(|component| component == Component::ParentDir)
+    {
+        return Err(invalid());
     }
-    if rel.as_os_str().is_empty() {
-        return Ok(base_canon.to_path_buf());
+    if relative.as_os_str().is_empty() {
+        return Ok(canonical_base.to_path_buf());
     }
-    let Some(name) = path.file_name() else {
-        return Ok(path.canonicalize()?);
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+        return Err(invalid());
     };
-    let parent = match path.parent() {
-        Some(p) if !p.as_os_str().is_empty() => p.canonicalize()?,
-        _ => Path::new(".").canonicalize()?,
-    };
-    let resolved = parent.join(name);
+    let resolved = parent.canonicalize()?.join(name);
     resolved
-        .starts_with(base_canon)
+        .starts_with(canonical_base)
         .then_some(resolved)
-        .ok_or_else(|| Error::InvalidPathName(path.to_path_buf()))
+        .ok_or_else(invalid)
 }
 
 fn check_vault_entry(entry: &VaultEntry) -> result::Result<Option<&str>, Error> {
