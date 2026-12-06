@@ -701,7 +701,8 @@ impl Vault {
     /// # Errors
     ///
     /// Returns an error if `entry` is outside the vault, inside `.trash`, a symlink, mismatched
-    /// with its filesystem kind, missing, or if renaming fails or exceeds [`MAX_ATTEMPTS`].
+    /// with its filesystem kind, missing, or if renaming fails. Returns
+    /// [`Error::MaxAttemptsExceeded`] if no free name is found in `.trash`.
     ///
     /// # Examples
     ///
