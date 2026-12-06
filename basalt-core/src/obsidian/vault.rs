@@ -849,8 +849,10 @@ fn canonical_within(
 fn ensure_entry_kind(entry: &VaultEntry) -> result::Result<(), Error> {
     let path = entry.path();
     let metadata = fs::symlink_metadata(path)?;
+    if metadata.file_type().is_symlink() {
+        return Err(Error::InvalidPathName(path.to_path_buf()));
+    }
     match entry {
-        _ if metadata.file_type().is_symlink() => Err(Error::InvalidPathName(path.to_path_buf())),
         VaultEntry::File(_) if metadata.is_file() => Ok(()),
         VaultEntry::File(_) => Err(Error::Io(io::ErrorKind::IsADirectory.into())),
         VaultEntry::Directory { .. } if metadata.is_dir() => Ok(()),
