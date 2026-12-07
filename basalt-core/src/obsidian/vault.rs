@@ -815,6 +815,29 @@ impl Vault {
             }
         }
     }
+
+    /// Deletes `note` by moving it into `.trash` via [`Vault::trash`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tempfile::tempdir;
+    /// use basalt_core::obsidian::{self, directory::Directory, Vault, Error};
+    ///
+    /// let tmp_dir = tempdir()?;
+    /// let vault = Vault { path: tmp_dir.path().to_path_buf(), ..Default::default() };
+    /// let note = obsidian::vault::create_note(&vault.path, "Note")?;
+    /// let trashed = vault.delete_note(note.clone())?;
+    /// assert!(!note.path().exists());
+    /// assert_eq!(trashed.path(), vault.path.join(".trash/Note.md"));
+    ///
+    /// let root = Directory::try_from(("vault", vault.path.clone()))?;
+    /// assert_eq!(vault.restore(trashed, &root)?.path(), note.path());
+    /// # Ok::<(), Error>(())
+    /// ```
+    pub fn delete_note(&self, note: Note) -> result::Result<VaultEntry, Error> {
+        self.trash(VaultEntry::File(note))
+    }
 }
 
 fn canonical_within(
@@ -1355,5 +1378,39 @@ mod tests {
 
         let restored = vault.restore(trashed, &root(&vault)).unwrap();
         assert_eq!(restored.path(), note.path());
+    }
+
+    #[test]
+    fn delete_note_moves_to_trash_preserves_collisions_and_restores() {
+        let dir = tempdir().unwrap();
+        let vault = Vault {
+            path: dir.path().to_path_buf(),
+            ..Default::default()
+        };
+        let notes_dir = create_dir(&vault.path, "notes").unwrap();
+
+        let first = create_note(notes_dir.path(), "57.02 Café").unwrap();
+        fs::write(first.path(), "v1").unwrap();
+        let trashed_first = vault.delete_note(first.clone()).unwrap();
+        assert!(!first.path().exists());
+        assert_eq!(
+            trashed_first.path(),
+            vault.path.join(".trash/57.02 Café.md")
+        );
+
+        let second = create_note(notes_dir.path(), "57.02 Café").unwrap();
+        let trashed_second = vault.delete_note(second).unwrap();
+        assert_eq!(
+            trashed_second.path(),
+            vault.path.join(".trash/57.02 Café 1.md")
+        );
+
+        let restored = vault.restore(trashed_first, &notes_dir).unwrap();
+        assert_eq!(restored.path(), first.path());
+        assert_eq!(fs::read_to_string(restored.path()).unwrap(), "v1");
+        assert!(matches!(
+            vault.delete_note(Note::new_unchecked("Missing", &vault.path.join("Missing.md"))),
+            Err(Error::Io(err)) if err.kind() == io::ErrorKind::NotFound
+        ));
     }
 }
