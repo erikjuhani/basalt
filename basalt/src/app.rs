@@ -1,5 +1,5 @@
 use basalt_core::obsidian::{
-    self, create_note, create_untitled_dir, create_untitled_note, FindNote, Note, Vault, VaultEntry,
+    create_note, create_untitled_dir, create_untitled_note, FindNote, Note, Vault, VaultEntry,
 };
 use ratatui::{
     buffer::Buffer,
@@ -49,6 +49,7 @@ use crate::{
     help_modal::{self, HelpModal, HelpModalState},
     image::{ImageKey, ImageStore},
     input::{self, Input, InputModalState},
+    link_worker::LinkWorker,
     note_editor::{
         self, ast,
         editor::NoteEditor,
@@ -109,6 +110,7 @@ pub struct AppState<'a> {
     autosave_deadline: Option<Instant>,
     pending_tab_hydration: bool,
     opener_failures: command::OpenerFailures,
+    link_worker: Option<LinkWorker>,
     outline: OutlineState,
     toasts: Vec<Toast>,
 
@@ -524,6 +526,13 @@ fn leaves_note(state: &AppState, message: &Message) -> bool {
             state.active_pane == ActivePane::NoteEditor && *pane != ActivePane::NoteEditor
         }
         _ => false,
+    }
+}
+
+fn ensure_link_worker(state: &mut AppState) {
+    let current = state.link_worker.as_ref().map(LinkWorker::vault);
+    if current != Some(state.vault.path.as_path()) && state.vault.path.is_dir() {
+        state.link_worker = Some(LinkWorker::spawn(&state.vault));
     }
 }
 
@@ -1143,6 +1152,7 @@ impl<'a> App<'a> {
         let config = self.config.clone();
 
         self.ensure_watcher_for(&state.vault);
+        ensure_link_worker(&mut state);
         self.ensure_background_hydration(&mut state, &config);
 
         let tick_rate = Duration::from_millis(250);
@@ -1172,6 +1182,7 @@ impl<'a> App<'a> {
                     schedule_idle_autosave(&config, &mut state, Instant::now());
                 }
                 self.ensure_watcher_for(&state.vault);
+                ensure_link_worker(&mut state);
                 self.ensure_background_hydration(&mut state, &config);
             }
 
@@ -1444,10 +1455,8 @@ impl<'a> App<'a> {
             Message::Resize(size) => state.screen_size = size,
             Message::RefreshVault { rename, select } => {
                 if let Some((old, new)) = &rename {
-                    // FIXME: Handle error propagation when wiki link update fails
-                    if let Err(error) = obsidian::vault::update_wiki_links(state.vault(), old, new)
-                    {
-                        warn!(?error, "failed to update wiki links");
+                    if let Some(worker) = &state.link_worker {
+                        worker.rename(old, new);
                     }
                     let name = new
                         .file_stem()
