@@ -9,8 +9,8 @@ use std::{
 use serde::{Deserialize, Deserializer};
 
 use crate::obsidian::{
-    directory::Directory, vault_entry::VaultEntry, vault_filter, workspace, Error, Note,
-    VaultFilter, Workspace,
+    directory::Directory, links::LinkRename, vault_entry::VaultEntry, vault_filter, workspace,
+    Error, Note, VaultFilter, Workspace,
 };
 
 /// Name of the hidden directory Obsidian stores per-vault configuration and state in.
@@ -37,34 +37,13 @@ pub struct Vault {
     pub ts: u64,
 }
 
-fn basename(path: &Path, extension: Option<&str>) -> result::Result<String, Error> {
+pub(crate) fn basename(path: &Path, extension: Option<&str>) -> result::Result<String, Error> {
     match extension {
         Some(_) => path.file_stem(),
         None => path.file_name(),
     }
     .and_then(|os_str| os_str.to_str().map(|str| str.to_string()))
     .ok_or_else(|| Error::InvalidPathName(path.to_path_buf()))
-}
-
-/// Creates link replacement patterns for updating links when renaming a note or directory.
-///
-/// Returns a vector of (old_pattern, new_pattern) tuples for:
-/// - Simple wikilinks: `[[note]]`, `[[note|`, `[[note#`
-fn wiki_link_replacements(old_name: &str, new_name: &str) -> [(String, String); 3] {
-    [
-        (format!("[[{old_name}]]"), format!("[[{new_name}]]")),
-        (format!("[[{old_name}|"), format!("[[{new_name}|")),
-        (format!("[[{old_name}#"), format!("[[{new_name}#")),
-    ]
-}
-
-/// Replaces all occurrences of patterns in content.
-fn replace_content(content: &str, replacements: &[(String, String)]) -> String {
-    replacements
-        .iter()
-        .fold(content.to_string(), |content, (old, new)| {
-            content.replace(old, new)
-        })
 }
 
 /// Updates wiki-links for the given path across all notes in the vault with the new path.
@@ -103,38 +82,15 @@ pub fn update_wiki_links(
     old_path: &Path,
     new_path: &Path,
 ) -> result::Result<(), Error> {
-    let old_ext = old_path.extension().and_then(|ext| ext.to_str());
-    let old_name = basename(old_path, old_ext)?;
-
-    let new_ext = new_path.extension().and_then(|ext| ext.to_str());
-    let new_name = basename(new_path, new_ext)?;
-
-    if old_name == new_name {
+    let Some(rename) = LinkRename::new(old_path, new_path)? else {
         return Ok(());
-    }
-
-    let replacements = wiki_link_replacements(&old_name, &new_name);
-
-    fn replace_wiki_link<'a>(
-        replacements: &'a [(String, String)],
-    ) -> impl Fn(Note) -> io::Result<()> + 'a {
-        |note| {
-            let content = fs::read_to_string(note.path())?;
-            let updated_content = replace_content(&content, replacements);
-
-            if content != updated_content {
-                fs::write(note.path(), updated_content)?;
-            }
-
-            Ok(())
-        }
-    }
+    };
 
     vault
         .notes()
-        .into_iter()
+        .iter()
         .filter(|note| note.path().extension().is_some_and(|ext| ext == "md"))
-        .try_for_each(replace_wiki_link(&replacements))?;
+        .try_for_each(|note| rename.rewrite(note.path()).map(drop))?;
 
     Ok(())
 }
