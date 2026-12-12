@@ -8,7 +8,7 @@ use std::{
 
 use dua_core::{Options, Order};
 
-use super::{Error, Note, Result};
+use super::{Error, Note, Result, VaultFilter};
 
 const MAX_THREADS: usize = 8;
 
@@ -82,6 +82,23 @@ impl VaultEntry {
         }
 
         tree.build(path)
+    }
+
+    /// Walks `path` like [`VaultEntry::walk`] and returns its notes, flattened. Only hidden
+    /// entries are left out.
+    pub(crate) fn walk_notes(path: &Path) -> Vec<Note> {
+        fn flatten(entry: VaultEntry) -> Vec<Note> {
+            match entry {
+                VaultEntry::File(note) => vec![note],
+                VaultEntry::Directory { entries, .. } => {
+                    entries.into_iter().flat_map(flatten).collect()
+                }
+            }
+        }
+        let filter = VaultFilter::default();
+        Self::walk(path, move |path, is_dir| filter.is_ignored(path, is_dir))
+            .map(flatten)
+            .unwrap_or_default()
     }
 }
 

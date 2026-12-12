@@ -25,7 +25,7 @@ pub mod vault_filter;
 pub mod workspace;
 
 pub use config::ObsidianConfig;
-pub use links::LinkRename;
+pub use links::{LinkIndex, LinkRename};
 pub use note::Note;
 pub use vault::*;
 pub use vault_entry::FindNote;
