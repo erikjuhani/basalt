@@ -15,6 +15,8 @@ use ratatui::{
 };
 use ratatui_image::sliced::SignedPosition;
 
+use basalt_core::obsidian::LinkRename;
+
 use crate::{
     config::{ImageMaxHeight, LineNumbers, Symbols, Theme},
     image::ImageKey,
@@ -969,6 +971,25 @@ impl<'a> NoteEditorState<'a> {
         self.autosaved_buffer = None;
         self.editing_block = None;
         self.jump_to_offset(snapshot.offset.min(self.content.len()));
+    }
+
+    /// Points the wiki links to a renamed note or directory at its new name. The note keeps its
+    /// modified state, since the link worker makes the same change to the file on disk.
+    pub fn rewrite_links(&mut self, rename: &LinkRename) {
+        let content = self.live_content();
+        let updated = rename.apply(&content);
+        if updated == content {
+            return;
+        }
+        let modified = self.modified();
+        let offset = self.cursor.source_offset();
+        self.content = updated;
+        self.ast_nodes = parser::from_str(&self.content);
+        self.modified = modified;
+        self.text_buffer = None;
+        self.autosaved_buffer = None;
+        self.editing_block = None;
+        self.jump_to_offset(offset.min(self.content.len()));
     }
 
     /// Replaces `range` with `replacement`, re-parses, and leaves the cursor at

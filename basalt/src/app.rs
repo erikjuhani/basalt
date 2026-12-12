@@ -1,5 +1,6 @@
 use basalt_core::obsidian::{
-    create_note, create_untitled_dir, create_untitled_note, FindNote, Note, Vault, VaultEntry,
+    create_note, create_untitled_dir, create_untitled_note, FindNote, LinkRename, Note, Vault,
+    VaultEntry,
 };
 use ratatui::{
     buffer::Buffer,
@@ -1459,6 +1460,9 @@ impl<'a> App<'a> {
             Message::Quit => request_quit(state),
             Message::Resize(size) => state.screen_size = size,
             Message::RefreshVault { rename, select } => {
+                let link_rename = rename
+                    .as_ref()
+                    .and_then(|(old, new)| LinkRename::new(old, new).ok().flatten());
                 if let Some((old, new)) = &rename {
                     if let Some(worker) = &state.link_worker {
                         worker.rename(old, new);
@@ -1468,6 +1472,9 @@ impl<'a> App<'a> {
                         .and_then(|stem| stem.to_str())
                         .unwrap_or_default();
                     state.tabs.rename(old, new, name);
+                }
+                if let Some(link_rename) = &link_rename {
+                    state.tabs.rewrite_links(link_rename);
                 }
                 state.explorer.with_entries(state.vault.entries(), select);
                 debug!(?rename, "refreshed vault");
@@ -1481,7 +1488,12 @@ impl<'a> App<'a> {
                     .is_some_and(|(a, b)| a == b)
                 {
                     if let Some(Item::File { note, .. }) = state.explorer.current_item() {
-                        Some(SelectedNote::from(note))
+                        // The link worker may not have rewritten the file yet.
+                        let mut selected = SelectedNote::from(note);
+                        if let Some(link_rename) = &link_rename {
+                            selected.set_content(&link_rename.apply(selected.content()));
+                        }
+                        Some(selected)
                     } else {
                         None
                     }
