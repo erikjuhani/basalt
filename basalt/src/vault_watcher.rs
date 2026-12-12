@@ -23,9 +23,31 @@ const DEBOUNCE: Duration = Duration::from_millis(250);
 
 type VaultDebouncer = Debouncer<RecommendedWatcher, RecommendedCache>;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum ChangeKind {
+    /// An entry was created, removed or renamed.
+    Tree,
+    /// The content of an existing entry changed.
+    Content,
+}
+
+struct Change {
+    path: PathBuf,
+    kind: ChangeKind,
+}
+
+/// What changed in the vault since the last drain.
+#[derive(Debug, Default, PartialEq)]
+pub struct Changes {
+    /// True if a note or a directory was created, removed or renamed.
+    pub tree: bool,
+    /// The notes and directories that changed, below the vault path as it was opened.
+    pub paths: Vec<PathBuf>,
+}
+
 pub struct VaultWatcher {
     debouncer: VaultDebouncer,
-    rx: Receiver<Vec<PathBuf>>,
+    rx: Receiver<Vec<Change>>,
     path: PathBuf,
     root: PathBuf,
     filter: Arc<VaultFilter>,
@@ -42,7 +64,7 @@ impl VaultWatcher {
     /// watch a tree natively (FSEvents, ReadDirectoryChangesW) watch the vault recursively and
     /// only filter the events.
     pub fn new(path: &Path, filter: VaultFilter) -> notify_debouncer_full::notify::Result<Self> {
-        let (tx, rx) = mpsc::channel::<Vec<PathBuf>>();
+        let (tx, rx) = mpsc::channel::<Vec<Change>>();
         let filter = Arc::new(filter);
 
         // FSEvents reports canonical paths, so a vault opened through a symlink must be matched
@@ -52,15 +74,19 @@ impl VaultWatcher {
         let event_filter = Arc::clone(&filter);
         let mut debouncer = new_debouncer(DEBOUNCE, None, move |result: DebounceEventResult| {
             let Ok(events) = result else { return };
-            let paths: Vec<PathBuf> = events
+            let changes: Vec<Change> = events
                 .iter()
-                .filter(|event| changes_tree(&event.kind))
-                .flat_map(|event| event.paths.iter())
-                .filter(|p| !is_ignored(&event_root, &event_filter, p))
-                .cloned()
+                .filter_map(|event| Some((change_kind(&event.kind)?, &event.paths)))
+                .flat_map(|(kind, paths)| {
+                    paths.iter().map(move |path| Change {
+                        path: path.clone(),
+                        kind,
+                    })
+                })
+                .filter(|change| !is_ignored(&event_root, &event_filter, &change.path))
                 .collect();
-            if !paths.is_empty() {
-                let _ = tx.send(paths);
+            if !changes.is_empty() {
+                let _ = tx.send(changes);
             }
         })?;
 
@@ -91,17 +117,35 @@ impl VaultWatcher {
         &self.path
     }
 
-    /// Drains all pending events and returns true if at least one of them is relevant to the
-    /// explorer. Keeps the per-directory watches in step with the events.
-    pub fn drain(&mut self) -> bool {
-        let mut received = false;
-        while let Ok(paths) = self.rx.try_recv() {
-            for path in &paths {
-                self.update_watches(path);
-            }
-            received |= paths.iter().any(|p| has_relevant_extension(p));
+    /// Drains all pending events and returns the changes relevant to the explorer and the link
+    /// index. Keeps the per-directory watches in step with the events.
+    pub fn drain(&mut self) -> Changes {
+        let changes: Vec<Change> = self.rx.try_iter().flatten().collect();
+        changes
+            .iter()
+            .filter(|change| change.kind == ChangeKind::Tree)
+            .for_each(|change| self.update_watches(&change.path));
+
+        let relevant: Vec<Change> = changes
+            .into_iter()
+            .filter(|change| has_relevant_extension(&change.path))
+            .collect();
+        let mut paths: Vec<PathBuf> = relevant
+            .iter()
+            .map(|change| {
+                self.path
+                    .join(change.path.strip_prefix(&self.root).unwrap_or(&change.path))
+            })
+            .collect();
+        paths.sort();
+        paths.dedup();
+
+        Changes {
+            tree: relevant
+                .iter()
+                .any(|change| change.kind == ChangeKind::Tree),
+            paths,
         }
-        received
     }
 
     fn update_watches(&mut self, path: &Path) {
@@ -176,13 +220,14 @@ fn subdirs(root: &Path, filter: &VaultFilter, dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Returns false for events that leave the vault's tree as it was: reads, and writes to the
-/// content or metadata of an existing entry.
-fn changes_tree(kind: &EventKind) -> bool {
-    !matches!(
-        kind,
-        EventKind::Access(_) | EventKind::Modify(ModifyKind::Data(_) | ModifyKind::Metadata(_))
-    )
+/// Returns `None` for events that change neither the vault's tree nor the content of a note:
+/// reads, and writes to metadata.
+fn change_kind(kind: &EventKind) -> Option<ChangeKind> {
+    match kind {
+        EventKind::Access(_) | EventKind::Modify(ModifyKind::Metadata(_)) => None,
+        EventKind::Modify(ModifyKind::Data(_)) => Some(ChangeKind::Content),
+        _ => Some(ChangeKind::Tree),
+    }
 }
 
 /// Returns true for a directory that is not a symlink.
@@ -334,38 +379,46 @@ mod tests {
         );
     }
 
-    fn received_within(watcher: &mut VaultWatcher, polls: usize) -> bool {
-        (0..polls).any(|_| {
-            std::thread::sleep(DEBOUNCE);
-            watcher.drain()
-        })
+    fn changes_within(watcher: &mut VaultWatcher, polls: usize) -> Changes {
+        (0..polls)
+            .map(|_| {
+                std::thread::sleep(DEBOUNCE);
+                watcher.drain()
+            })
+            .find(|changes| !changes.paths.is_empty())
+            .unwrap_or_default()
     }
 
     #[test]
-    fn reads_and_content_writes_do_not_change_the_tree() {
+    fn events_are_tree_changes_content_changes_or_neither() {
         use notify_debouncer_full::notify::event::{
             AccessKind, CreateKind, DataChange, MetadataKind, RemoveKind, RenameMode,
         };
 
-        assert!(!changes_tree(&EventKind::Access(AccessKind::Any)));
-        assert!(!changes_tree(&EventKind::Modify(ModifyKind::Data(
-            DataChange::Any
-        ))));
-        assert!(!changes_tree(&EventKind::Modify(ModifyKind::Metadata(
-            MetadataKind::Any
-        ))));
-        assert!(changes_tree(&EventKind::Create(CreateKind::File)));
-        assert!(changes_tree(&EventKind::Remove(RemoveKind::Any)));
-        assert!(changes_tree(&EventKind::Modify(ModifyKind::Name(
-            RenameMode::Both
-        ))));
-        assert!(changes_tree(&EventKind::Modify(ModifyKind::Any)));
-        assert!(changes_tree(&EventKind::Any));
+        let kind = |kind| change_kind(&kind);
+        assert_eq!(kind(EventKind::Access(AccessKind::Any)), None);
+        assert_eq!(
+            kind(EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any))),
+            None
+        );
+        assert_eq!(
+            kind(EventKind::Modify(ModifyKind::Data(DataChange::Any))),
+            Some(ChangeKind::Content)
+        );
+        for tree in [
+            EventKind::Create(CreateKind::File),
+            EventKind::Remove(RemoveKind::Any),
+            EventKind::Modify(ModifyKind::Name(RenameMode::Both)),
+            EventKind::Modify(ModifyKind::Any),
+            EventKind::Any,
+        ] {
+            assert_eq!(kind(tree), Some(ChangeKind::Tree));
+        }
     }
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn watcher_ignores_reads_and_edits_but_reports_new_notes() {
+    fn watcher_reports_edits_apart_from_new_notes() {
         let dir = tempdir().unwrap();
         let note = dir.path().join("note.md");
         fs::write(&note, "").unwrap();
@@ -374,10 +427,15 @@ mod tests {
         std::thread::sleep(DEBOUNCE);
         fs::read_to_string(&note).unwrap();
         fs::write(&note, "edited").unwrap();
-        assert!(!received_within(&mut watcher, 4));
+        let edited = changes_within(&mut watcher, 20);
+        assert!(!edited.tree);
+        assert_eq!(edited.paths, [note]);
 
-        fs::write(dir.path().join("other.md"), "").unwrap();
-        assert!(received_within(&mut watcher, 20));
+        let other = dir.path().join("other.md");
+        fs::write(&other, "").unwrap();
+        let created = changes_within(&mut watcher, 20);
+        assert!(created.tree);
+        assert!(created.paths.contains(&other));
     }
 
     #[cfg(unix)]
@@ -392,6 +450,8 @@ mod tests {
         std::thread::sleep(DEBOUNCE);
         fs::write(link.join("note.md"), "").unwrap();
 
-        assert!(received_within(&mut watcher, 20));
+        let changes = changes_within(&mut watcher, 20);
+        assert!(changes.tree);
+        assert!(changes.paths.contains(&link.join("note.md")));
     }
 }

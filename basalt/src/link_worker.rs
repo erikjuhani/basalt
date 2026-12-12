@@ -8,6 +8,8 @@ use basalt_core::obsidian::{LinkIndex, LinkRename, Vault};
 use tracing::{debug, warn};
 
 enum Job {
+    /// The notes and directories at these paths changed on disk.
+    Refresh(Vec<PathBuf>),
     /// A note or a directory moved from `old` to `new` on disk.
     Rename { old: PathBuf, new: PathBuf },
 }
@@ -39,6 +41,13 @@ impl LinkWorker {
         &self.vault
     }
 
+    /// Reads the notes at or below `paths` again.
+    pub fn refresh(&self, paths: Vec<PathBuf>) {
+        if !paths.is_empty() {
+            let _ = self.jobs.send(Job::Refresh(paths));
+        }
+    }
+
     /// Rewrites the links to the old name of a note or a directory that moved from `old` to
     /// `new` on disk.
     pub fn rename(&self, old: &Path, new: &Path) {
@@ -51,6 +60,7 @@ impl LinkWorker {
 
 fn run(index: &mut LinkIndex, job: Job) {
     match job {
+        Job::Refresh(paths) => paths.iter().for_each(|path| index.refresh(path)),
         Job::Rename { old, new } => {
             index.refresh(&old);
             index.refresh(&new);

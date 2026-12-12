@@ -66,7 +66,7 @@ use crate::{
     toast::{self, Toast, TOAST_WIDTH},
     unsaved_modal::{self, PendingAction, UnsavedModal, UnsavedModalState},
     vault_selector_modal::{self, VaultSelectorModal, VaultSelectorModalState},
-    vault_watcher::VaultWatcher,
+    vault_watcher::{Changes, VaultWatcher},
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -938,11 +938,12 @@ impl<'a> App<'a> {
         };
     }
 
-    fn watcher_has_changes(&self) -> bool {
+    fn watcher_changes(&self) -> Changes {
         self.vault_watcher
             .borrow_mut()
             .as_mut()
-            .is_some_and(|w| w.drain())
+            .map(VaultWatcher::drain)
+            .unwrap_or_default()
     }
 
     fn request_vault_scan(&self, vault: &Vault) {
@@ -1196,8 +1197,12 @@ impl<'a> App<'a> {
                 }
             }
 
-            if self.watcher_has_changes() {
+            let changes = self.watcher_changes();
+            if changes.tree {
                 self.request_vault_scan(&state.vault);
+            }
+            if let Some(worker) = &state.link_worker {
+                worker.refresh(changes.paths);
             }
 
             for failure in state.opener_failures.drain() {
