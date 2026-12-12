@@ -57,6 +57,18 @@ To return to a vault, press `Space` then `v` and select a vault. The [[Explorer]
 
 ![[file-mode.avif]]
 
+## Sandbox vault
+
+Use the sandbox vault to try [[Basalt]] or to test a change without a real vault. Start [[Basalt]] with the `--sandbox` flag:
+
+```
+basalt --sandbox
+```
+
+[[Basalt]] creates a temporary vault with sample notes and opens it. You can change, create and delete notes in it. When you quit, [[Basalt]] deletes the vault, so each start gives the same sample notes.
+
+The sandbox does not need Obsidian.
+
 ## Current limitations
 
 The following file operations are not yet supported:

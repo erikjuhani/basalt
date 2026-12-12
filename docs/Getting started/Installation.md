@@ -72,6 +72,12 @@ basalt path/to/note.md
 
 See [[Files and Folders]] for how single-file mode works.
 
+To try [[Basalt]] without a vault, open the temporary sandbox vault:
+
+```
+basalt --sandbox
+```
+
 ## Navigating a vault
 
 Once inside a vault, the interface is divided into three panes:
