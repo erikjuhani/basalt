@@ -133,6 +133,7 @@ pub fn update_wiki_links(
     vault
         .notes()
         .into_iter()
+        .filter(|note| note.path().extension().is_some_and(|ext| ext == "md"))
         .try_for_each(replace_wiki_link(&replacements))?;
 
     Ok(())
@@ -932,6 +933,32 @@ mod tests {
         let mut names: Vec<&str> = entries.iter().map(VaultEntry::name).collect();
         names.sort();
         names
+    }
+
+    #[test]
+    fn update_wiki_links_rewrites_only_markdown_notes() {
+        let dir = tempdir().unwrap();
+        let attachment = dir.path().join("a.png");
+        let text = dir.path().join("b.txt");
+        let note = dir.path().join("c.md");
+        fs::write(&attachment, [0xff, 0xfe, 0x00]).unwrap();
+        fs::write(&text, "[[Old]]").unwrap();
+        fs::write(&note, "[[Old]]").unwrap();
+        let vault = Vault {
+            path: dir.path().to_path_buf(),
+            ..Default::default()
+        };
+
+        update_wiki_links(
+            &vault,
+            &dir.path().join("Old.md"),
+            &dir.path().join("New.md"),
+        )
+        .unwrap();
+
+        assert_eq!(fs::read(&attachment).unwrap(), [0xff, 0xfe, 0x00]);
+        assert_eq!(fs::read_to_string(&text).unwrap(), "[[Old]]");
+        assert_eq!(fs::read_to_string(&note).unwrap(), "[[New]]");
     }
 
     #[test]
