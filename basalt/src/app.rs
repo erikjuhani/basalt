@@ -1,5 +1,6 @@
 use basalt_core::obsidian::{
-    self, create_note, create_untitled_dir, create_untitled_note, FindNote, Note, Vault, VaultEntry,
+    create_note, create_untitled_dir, create_untitled_note, FindNote, LinkRename, Note, Vault,
+    VaultEntry,
 };
 use ratatui::{
     buffer::Buffer,
@@ -49,6 +50,7 @@ use crate::{
     help_modal::{self, HelpModal, HelpModalState},
     image::{ImageKey, ImageStore},
     input::{self, Input, InputModalState},
+    link_worker::LinkWorker,
     note_editor::{
         self, ast,
         editor::NoteEditor,
@@ -65,7 +67,7 @@ use crate::{
     toast::{self, Toast, TOAST_WIDTH},
     unsaved_modal::{self, PendingAction, UnsavedModal, UnsavedModalState},
     vault_selector_modal::{self, VaultSelectorModal, VaultSelectorModalState},
-    vault_watcher::VaultWatcher,
+    vault_watcher::{Changes, VaultWatcher},
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -109,6 +111,7 @@ pub struct AppState<'a> {
     autosave_deadline: Option<Instant>,
     pending_tab_hydration: bool,
     opener_failures: command::OpenerFailures,
+    link_worker: Option<LinkWorker>,
     outline: OutlineState,
     toasts: Vec<Toast>,
 
@@ -527,6 +530,13 @@ fn leaves_note(state: &AppState, message: &Message) -> bool {
     }
 }
 
+fn ensure_link_worker(state: &mut AppState) {
+    let current = state.link_worker.as_ref().map(LinkWorker::vault);
+    if current != Some(state.vault.path.as_path()) && state.vault.path.is_dir() {
+        state.link_worker = Some(LinkWorker::spawn(&state.vault));
+    }
+}
+
 fn autosave_on_leave(config: &Config, state: &mut AppState, message: &Message) {
     if !config.autosave {
         return;
@@ -929,11 +939,12 @@ impl<'a> App<'a> {
         };
     }
 
-    fn watcher_has_changes(&self) -> bool {
+    fn watcher_changes(&self) -> Changes {
         self.vault_watcher
             .borrow_mut()
             .as_mut()
-            .is_some_and(|w| w.drain())
+            .map(VaultWatcher::drain)
+            .unwrap_or_default()
     }
 
     fn request_vault_scan(&self, vault: &Vault) {
@@ -1143,6 +1154,7 @@ impl<'a> App<'a> {
         let config = self.config.clone();
 
         self.ensure_watcher_for(&state.vault);
+        ensure_link_worker(&mut state);
         self.ensure_background_hydration(&mut state, &config);
 
         let tick_rate = Duration::from_millis(250);
@@ -1172,6 +1184,7 @@ impl<'a> App<'a> {
                     schedule_idle_autosave(&config, &mut state, Instant::now());
                 }
                 self.ensure_watcher_for(&state.vault);
+                ensure_link_worker(&mut state);
                 self.ensure_background_hydration(&mut state, &config);
             }
 
@@ -1185,8 +1198,12 @@ impl<'a> App<'a> {
                 }
             }
 
-            if self.watcher_has_changes() {
+            let changes = self.watcher_changes();
+            if changes.tree {
                 self.request_vault_scan(&state.vault);
+            }
+            if let Some(worker) = &state.link_worker {
+                worker.refresh(changes.paths);
             }
 
             for failure in state.opener_failures.drain() {
@@ -1443,17 +1460,21 @@ impl<'a> App<'a> {
             Message::Quit => request_quit(state),
             Message::Resize(size) => state.screen_size = size,
             Message::RefreshVault { rename, select } => {
+                let link_rename = rename
+                    .as_ref()
+                    .and_then(|(old, new)| LinkRename::new(old, new).ok().flatten());
                 if let Some((old, new)) = &rename {
-                    // FIXME: Handle error propagation when wiki link update fails
-                    if let Err(error) = obsidian::vault::update_wiki_links(state.vault(), old, new)
-                    {
-                        warn!(?error, "failed to update wiki links");
+                    if let Some(worker) = &state.link_worker {
+                        worker.rename(old, new);
                     }
                     let name = new
                         .file_stem()
                         .and_then(|stem| stem.to_str())
                         .unwrap_or_default();
                     state.tabs.rename(old, new, name);
+                }
+                if let Some(link_rename) = &link_rename {
+                    state.tabs.rewrite_links(link_rename);
                 }
                 state.explorer.with_entries(state.vault.entries(), select);
                 debug!(?rename, "refreshed vault");
@@ -1467,7 +1488,12 @@ impl<'a> App<'a> {
                     .is_some_and(|(a, b)| a == b)
                 {
                     if let Some(Item::File { note, .. }) = state.explorer.current_item() {
-                        Some(SelectedNote::from(note))
+                        // The link worker may not have rewritten the file yet.
+                        let mut selected = SelectedNote::from(note);
+                        if let Some(link_rename) = &link_rename {
+                            selected.set_content(&link_rename.apply(selected.content()));
+                        }
+                        Some(selected)
                     } else {
                         None
                     }

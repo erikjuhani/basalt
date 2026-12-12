@@ -10,6 +10,7 @@ pub mod header;
 pub mod help_modal;
 pub mod image;
 pub mod input;
+pub mod link_worker;
 pub mod motion;
 pub mod note_editor;
 pub mod outline;

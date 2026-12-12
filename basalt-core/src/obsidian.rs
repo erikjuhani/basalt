@@ -17,6 +17,7 @@ use std::{io, path::PathBuf, result};
 
 pub mod config;
 pub mod directory;
+pub mod links;
 pub mod note;
 pub mod vault;
 mod vault_entry;
@@ -24,6 +25,7 @@ pub mod vault_filter;
 pub mod workspace;
 
 pub use config::ObsidianConfig;
+pub use links::{LinkIndex, LinkRename};
 pub use note::Note;
 pub use vault::*;
 pub use vault_entry::FindNote;

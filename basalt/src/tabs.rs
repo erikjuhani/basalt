@@ -4,6 +4,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use basalt_core::obsidian::LinkRename;
+
 use crate::{app::SelectedNote, config::Theme, note_editor::state::NoteEditorState};
 
 #[derive(Clone)]
@@ -215,6 +217,16 @@ impl<'a> Tabs<'a> {
         }
     }
 
+    /// Points the wiki links in every loaded tab at the new name of a renamed note or directory.
+    pub fn rewrite_links(&mut self, rename: &LinkRename) {
+        for tab in &mut self.tabs {
+            tab.note.set_content(&rename.apply(tab.note.content()));
+            if let Some(editor) = tab.editor.loaded_mut() {
+                editor.rewrite_links(rename);
+            }
+        }
+    }
+
     pub(crate) fn titles(&self) -> Vec<(String, bool, bool)> {
         let mut counts: HashMap<&str, usize> = HashMap::new();
         for tab in &self.tabs {
@@ -406,6 +418,43 @@ mod tests {
             note: SelectedNote::new(name, path, ""),
             editor: TabEditor::Loaded(Box::new(editor)),
         }
+    }
+
+    #[test]
+    fn rewrite_links_keeps_the_modified_state_of_each_tab() {
+        let rename = LinkRename::new(Path::new("/vault/old.md"), Path::new("/vault/new.md"))
+            .unwrap()
+            .unwrap();
+        let clean_path = Path::new("/vault/clean.md");
+        let mut tabs = Tabs::default();
+        tabs.open(Tab {
+            note: SelectedNote::new("clean", clean_path, "see [[old]]"),
+            editor: TabEditor::Loaded(Box::new(NoteEditorState::new(
+                "see [[old]]",
+                "clean",
+                clean_path,
+                &Symbols::unicode(),
+            ))),
+        });
+        let mut dirty = dirty_tab_at(Path::new("/vault/dirty.md"));
+        if let TabEditor::Loaded(editor) = &mut dirty.editor {
+            editor.splice(0..0, "[[old|alias]] ");
+        }
+        tabs.open(dirty);
+
+        tabs.rewrite_links(&rename);
+
+        let editors: Vec<(&str, bool)> = tabs
+            .tabs
+            .iter()
+            .filter_map(|tab| tab.editor.loaded())
+            .map(|editor| (editor.content.as_str(), editor.modified()))
+            .collect();
+        assert_eq!(
+            editors,
+            [("see [[new]]", false), ("[[new|alias]] dirty", true)]
+        );
+        assert_eq!(tabs.tabs[0].note.content(), "see [[new]]");
     }
 
     #[test]
