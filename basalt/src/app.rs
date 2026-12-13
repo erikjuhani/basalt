@@ -2055,8 +2055,8 @@ impl<'a> StatefulWidget for &App<'a> {
 
 #[cfg(test)]
 mod tests {
+    use crate::sandbox::Sandbox;
     use ratatui::crossterm::event::KeyModifiers;
-    use tempfile::TempDir;
 
     use super::*;
 
@@ -2086,7 +2086,7 @@ mod tests {
 
     #[test]
     fn leaving_saves_the_active_note_when_switching_tabs() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_edited_tabs(dir.path(), &["a", "b"]);
 
         autosave_on_leave(&config(true), &mut state, &Message::TabNext);
@@ -2098,7 +2098,7 @@ mod tests {
 
     #[test]
     fn leaving_saves_when_focus_leaves_the_editor() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_edited_tabs(dir.path(), &["a"]);
 
         autosave_on_leave(
@@ -2112,7 +2112,7 @@ mod tests {
 
     #[test]
     fn leaving_saves_before_running_an_external_command() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_edited_tabs(dir.path(), &["a"]);
 
         autosave_on_leave(&config(true), &mut state, &Message::Exec("vi".into()));
@@ -2122,7 +2122,7 @@ mod tests {
 
     #[test]
     fn opening_a_vault_saves_every_modified_tab() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_edited_tabs(dir.path(), &["a", "b"]);
         let vault = Vault::default();
 
@@ -2134,7 +2134,7 @@ mod tests {
 
     #[test]
     fn leave_autosave_ignores_messages_that_stay_on_the_note() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_edited_tabs(dir.path(), &["a"]);
         let same_note = state.tabs.active_note().cloned().unwrap();
         let config = config(true);
@@ -2157,7 +2157,7 @@ mod tests {
 
     #[test]
     fn autosave_off_never_saves() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_edited_tabs(dir.path(), &["a"]);
         let config = config(false);
         let now = Instant::now();
@@ -2172,7 +2172,7 @@ mod tests {
 
     #[test]
     fn idle_saves_every_modified_tab_once_the_delay_passes() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_edited_tabs(dir.path(), &["a", "b"]);
         let config = config(true);
         let now = Instant::now();
@@ -2191,7 +2191,7 @@ mod tests {
         assert!(state.autosave_deadline.is_none());
     }
 
-    fn state_with_notes<'a>(config: &Config, dir: &TempDir, names: &[&str]) -> AppState<'a> {
+    fn state_with_notes<'a>(config: &Config, dir: &Sandbox, names: &[&str]) -> AppState<'a> {
         let mut state = AppState {
             is_running: true,
             ..Default::default()
@@ -2215,7 +2215,7 @@ mod tests {
     #[test]
     fn quit_without_edits_stops_immediately() {
         let config = Config::default();
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_notes(&config, &dir, &["a"]);
 
         request_quit(&mut state);
@@ -2227,7 +2227,7 @@ mod tests {
     #[test]
     fn quit_with_edits_in_a_background_tab_asks_first() {
         let config = Config::default();
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_notes(&config, &dir, &["a", "b"]);
         state.tabs.prev();
         edit_active(&mut state, "draft");
@@ -2242,7 +2242,7 @@ mod tests {
     #[test]
     fn cancel_keeps_running_and_keeps_edits() {
         let config = Config::default();
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_notes(&config, &dir, &["a"]);
         edit_active(&mut state, "draft");
         request_quit(&mut state);
@@ -2257,7 +2257,7 @@ mod tests {
     #[test]
     fn discard_quits_without_writing() {
         let config = Config::default();
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_notes(&config, &dir, &["a"]);
         edit_active(&mut state, "draft");
         request_quit(&mut state);
@@ -2271,7 +2271,7 @@ mod tests {
     #[test]
     fn save_writes_every_tab_then_quits() {
         let config = Config::default();
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_notes(&config, &dir, &["a", "b"]);
         edit_active(&mut state, "second");
         state.tabs.prev();
@@ -2294,7 +2294,7 @@ mod tests {
     #[test]
     fn failed_save_keeps_running() {
         let config = Config::default();
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_notes(&config, &dir, &["a"]);
         edit_active(&mut state, "draft");
         fs::remove_dir_all(dir.path()).unwrap();
@@ -2311,7 +2311,7 @@ mod tests {
     #[test]
     fn close_tab_without_edits_closes_immediately() {
         let config = Config::default();
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_notes(&config, &dir, &["a", "b"]);
 
         request_close_tab(&mut state, &config);
@@ -2323,7 +2323,7 @@ mod tests {
     #[test]
     fn close_tab_ignores_edits_in_other_tabs() {
         let config = Config::default();
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_notes(&config, &dir, &["a", "b"]);
         state.tabs.prev();
         edit_active(&mut state, "draft");
@@ -2338,7 +2338,7 @@ mod tests {
     #[test]
     fn close_dirty_tab_asks_then_discards() {
         let config = Config::default();
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_notes(&config, &dir, &["a", "b"]);
         edit_active(&mut state, "draft");
 
@@ -2356,7 +2356,7 @@ mod tests {
     #[test]
     fn close_dirty_tab_saves_only_that_tab() {
         let config = Config::default();
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_notes(&config, &dir, &["a", "b"]);
         state.tabs.prev();
         edit_active(&mut state, "other");
@@ -2382,7 +2382,7 @@ mod tests {
         config
             .global
             .merge_key_bindings([("q".to_string(), Message::Quit)].into());
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut state = state_with_notes(&config, &dir, &["a"]);
         edit_active(&mut state, "draft");
         assert_eq!(
