@@ -12,19 +12,25 @@ use super::{Error, Note, Result, VaultFilter};
 
 const MAX_THREADS: usize = 8;
 
+/// A note or a directory in the tree of a vault, as [`Vault::entries`](super::Vault::entries)
+/// gives it.
 #[derive(Debug, Clone, PartialEq)]
-#[allow(missing_docs)]
 pub enum VaultEntry {
+    /// A note.
     File(Note),
+    /// A directory and the entries in it.
     Directory {
+        /// The name of the directory.
         name: String,
+        /// Filesystem path to the directory.
         path: PathBuf,
+        /// The notes and directories in the directory.
         entries: Vec<VaultEntry>,
     },
 }
 
 impl VaultEntry {
-    #[allow(missing_docs)]
+    /// The name of the note or the directory.
     pub fn name(&self) -> &str {
         match self {
             Self::Directory { name, .. } => name,
@@ -223,9 +229,9 @@ impl TryFrom<&Path> for VaultEntry {
     }
 }
 
-#[allow(missing_docs)]
+/// Finds a note by its path in a tree of [`VaultEntry`] values.
 pub trait FindNote {
-    #[allow(missing_docs)]
+    /// Returns the note at `path`, if the tree holds it.
     fn find_note<'a>(&'a self, path: &Path) -> Option<&'a Note>;
 }
 

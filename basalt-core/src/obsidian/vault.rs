@@ -1,4 +1,8 @@
-//! This module provides functionality operating with Obsidian vaults.
+//! The [`Vault`] type and the file operations on the notes and folders of a vault.
+//!
+//! The free functions create, rename and move notes and folders, and rewrite the wiki links to
+//! a renamed note. The methods of [`Vault`] list, find, trash, restore and delete its entries,
+//! and read and write its workspace state.
 use std::{
     fs, io,
     ops::ControlFlow,

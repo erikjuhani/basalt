@@ -1,17 +1,29 @@
-//! This module provides functionality operating with Obsidian. It lets you read and manipulate
-//! Obsidian's configuration, vaults, and notes.
+//! Obsidian configuration, vaults, notes and the files in them.
 //!
-//! Currently supports reading vaults, notes within the vault, and a vault's workspace state.
+//! - [`config`]: read the vaults from Obsidian's `obsidian.json` file into an
+//!   [`ObsidianConfig`].
+//! - [`vault`]: list the notes of a [`Vault`] as a flat list or as a tree of [`VaultEntry`]
+//!   values, and create, rename, move, trash, restore and delete notes and folders.
+//! - [`note`] and [`directory`]: a [`Note`] and a [`Directory`](directory::Directory) in a vault.
+//! - [`vault_filter`]: the [`VaultFilter`] that leaves out hidden entries and the vault's
+//!   "Excluded files".
+//! - [`links`]: find wiki links with a [`LinkIndex`] and rewrite them with a [`LinkRename`].
+//! - [`workspace`]: read and write the open tabs of a vault as a [`Workspace`].
+//!
+//! All fallible operations return [`Result`], with [`Error`] as the error type.
 //!
 //! # Example
 //!
 //! ```
-//! use basalt_core::obsidian::{ObsidianConfig, Error, Vault};
+//! use basalt_core::obsidian::{self, Error, Vault};
 //!
-//! let config = ObsidianConfig::from([
-//!   ("Obsidian", Vault::default()),
-//!   ("My Vault", Vault::default()),
-//! ]);
+//! let dir = tempfile::tempdir()?;
+//! let vault = Vault { path: dir.path().to_path_buf(), ..Default::default() };
+//!
+//! let note = obsidian::vault::create_note(&vault.path, "Ideas")?;
+//!
+//! assert_eq!(vault.find_note("Ideas"), Some(note));
+//! # Ok::<(), Error>(())
 //! ```
 use std::{io, path::PathBuf, result};
 
