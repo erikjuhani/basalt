@@ -1,12 +1,16 @@
-//! A Markdown parser that transforms Markdown input into a custom abstract syntax tree (AST)
-//! intented to be rendered with [basalt](https://github.com/erikjuhani/basalt)—a TUI application
-//! for Obsidian.
+//! A Markdown parser that transforms Markdown input into a custom abstract syntax tree (AST).
+//! The [basalt-widgets](https://crates.io/crates/basalt-widgets) crate renders this AST. The
+//! Basalt app does not use this module: its note editor has its own parser.
+//!
+//! The parser uses [`pulldown_cmark`] with all its extensions turned on.
+//! [Obsidian flavored Markdown](https://help.obsidian.md/Editing+and+formatting/Obsidian+Flavored+Markdown)
+//! combines `CommonMark` and `GitHub Flavored Markdown` with a few additions. The parser handles
+//! only the parts of it that [`pulldown_cmark`] covers. For example, it does not read a task
+//! marked with any character, such as `- [?] Completed`, as a completed task.
 //!
 //! This module provides a [`Parser`] type, which processes raw Markdown input into a [`Vec`] of
 //! [`Node`]s. These [`Node`]s represent semantic elements such as headings, paragraphs, block
 //! quotes, and code blocks.
-//!
-//! The parser is built on top of [`pulldown_cmark`].
 //!
 //! ## Simple usage
 //!
