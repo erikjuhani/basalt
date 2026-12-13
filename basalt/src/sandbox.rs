@@ -1,4 +1,4 @@
-use std::{fs, io};
+use std::{fs, io, path::Path};
 
 use basalt_core::obsidian::Vault;
 use tempfile::TempDir;
@@ -21,28 +21,38 @@ const NOTES: &[(&str, &str)] = notes![
     "Formatting/Tables.md",
 ];
 
-/// An ephemeral vault filled with sample notes. Dropping it deletes the vault from disk.
+/// An ephemeral vault. Dropping it deletes the vault from disk.
 pub struct Sandbox(TempDir);
 
 impl Sandbox {
-    pub fn create() -> io::Result<Self> {
-        let dir = tempfile::Builder::new()
+    pub fn empty() -> io::Result<Self> {
+        tempfile::Builder::new()
             .prefix("basalt-sandbox-")
-            .tempdir()?;
+            .tempdir()
+            .map(Self)
+    }
+
+    /// Creates a sandbox filled with the bundled sample notes.
+    pub fn create() -> io::Result<Self> {
+        let sandbox = Self::empty()?;
 
         NOTES.iter().try_for_each(|(path, contents)| {
-            let path = dir.path().join(path);
+            let path = sandbox.path().join(path);
             path.parent().map_or(Ok(()), fs::create_dir_all)?;
             fs::write(path, contents)
         })?;
 
-        Ok(Self(dir))
+        Ok(sandbox)
+    }
+
+    pub fn path(&self) -> &Path {
+        self.0.path()
     }
 
     pub fn vault(&self) -> Vault {
         Vault {
             name: NAME.to_string(),
-            path: self.0.path().to_path_buf(),
+            path: self.path().to_path_buf(),
             ..Default::default()
         }
     }
@@ -50,7 +60,7 @@ impl Sandbox {
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
 
     use super::*;
 
@@ -84,6 +94,13 @@ mod tests {
 
         assert_eq!(written, bundled);
         assert_eq!(vault.name, NAME);
+    }
+
+    #[test]
+    fn empty_has_no_notes() {
+        let sandbox = Sandbox::empty().unwrap();
+
+        assert!(files(sandbox.path()).is_empty());
     }
 
     #[test]
