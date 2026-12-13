@@ -15,7 +15,7 @@ use crate::obsidian::{Error, Result};
 /// Represents the Obsidian workspace state, typically loaded from a `workspace.json` file
 /// inside a vault's `.obsidian` directory.
 ///
-/// More info: [https://help.obsidian.md/data-storage#Vault+settings]
+/// More info: <https://help.obsidian.md/data-storage#Vault+settings>
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Workspace {
@@ -147,7 +147,7 @@ pub fn load_from(config_dir: &Path) -> Result<Workspace> {
 
 /// Writes `open_files`/`active_file` (vault-relative paths, in tab order) into `workspace.json`,
 /// preserving every field Basalt doesn't model, such as sidebars or a leaf's scroll position.
-/// Walks the raw JSON tree instead of round-tripping through [`Node`], since that typed model
+/// Walks the raw JSON tree instead of round-tripping through the typed layout, since that model
 /// would drop those fields.
 ///
 /// Does nothing if `config_dir` doesn't exist. Creates `workspace.json` if it's missing.

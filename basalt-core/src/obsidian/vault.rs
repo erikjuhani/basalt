@@ -310,7 +310,7 @@ pub fn create_dir<T: AsRef<Path>>(path: T, name: &str) -> result::Result<Directo
 
 /// Creates a new empty directory with name "Untitled" or "Untitled {n}".
 ///
-/// This is a convenience method that calls [`Vault::create_dir`] with "Untitled" as the name.
+/// This is a convenience function that calls [`create_dir`] with "Untitled" as the name.
 ///
 /// # Errors
 ///
@@ -397,7 +397,7 @@ pub fn create_note<T: AsRef<Path>>(path: T, name: &str) -> result::Result<Note, 
 
 /// Creates a new empty note with name "Untitled" or "Untitled {n}".
 ///
-/// This is a convenience method that calls [`Vault::create_note`] with "Untitled" as the name.
+/// This is a convenience function that calls [`create_note`] with "Untitled" as the name.
 ///
 /// # Errors
 ///
