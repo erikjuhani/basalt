@@ -159,7 +159,7 @@ impl<'de> Deserialize<'de> for ObsidianConfig {
 ///   - flatpak: `$HOME/.var/app/md.obsidian.Obsidian/config/obsidian`
 ///   - snap:    `$HOME/snap/obsidian/current/.config/obsidian`
 ///
-/// More info: [https://help.obsidian.md/Files+and+folders/How+Obsidian+stores+data]
+/// More info: <https://help.obsidian.md/Files+and+folders/How+Obsidian+stores+data>
 pub fn obsidian_global_config_locations() -> Vec<PathBuf> {
     #[cfg(target_os = "windows")]
     const OBSIDIAN_CONFIG_DIR_NAME: &str = "Obsidian";
