@@ -1679,4 +1679,41 @@ mod tests {
 
         assert_eq!(fs::read_to_string(&note).unwrap(), "[[Same]]");
     }
+
+    #[test]
+    fn trash_takes_the_note_out_of_the_vault_and_restore_brings_it_back() {
+        let dir = tempdir().unwrap();
+        let vault = vault_at(dir.path().to_path_buf());
+        let folder = create_dir(&vault.path, "Folder").unwrap();
+        let note = write_note(&folder.path().join("Note.md"), "content");
+
+        let trashed = vault.delete_note(note.clone()).unwrap();
+
+        assert_eq!(fs::read_to_string(trashed.path()).unwrap(), "content");
+        assert!(folder.path().is_dir());
+        assert_eq!(names(&vault.entries()), ["Folder"]);
+        assert!(vault.notes().is_empty());
+        assert_eq!(vault.find_note("Note"), None);
+
+        vault.restore(trashed, &folder).unwrap();
+
+        assert_eq!(vault.find_note("Note"), Some(note));
+    }
+
+    #[test]
+    fn update_wiki_links_leaves_trashed_notes_unchanged() {
+        let dir = tempdir().unwrap();
+        let vault = vault_at(dir.path().to_path_buf());
+        let note = write_note(&vault.path.join("Note.md"), "[[Old]]");
+        let trashed = vault.delete_note(note).unwrap();
+
+        update_wiki_links(
+            &vault,
+            &vault.path.join("Old.md"),
+            &vault.path.join("New.md"),
+        )
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(trashed.path()).unwrap(), "[[Old]]");
+    }
 }
