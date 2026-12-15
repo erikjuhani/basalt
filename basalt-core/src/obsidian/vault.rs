@@ -1617,4 +1617,66 @@ mod tests {
             Err(Error::MaxAttemptsExceeded { name, max_attempts: 999 }) if name == "Note"
         ));
     }
+
+    #[test]
+    fn update_wiki_links_rewrites_plain_aliased_and_heading_links_in_subdirectories() {
+        let dir = tempdir().unwrap();
+        let vault = vault_at(dir.path().to_path_buf());
+        fs::create_dir_all(vault.path.join("a/b")).unwrap();
+        let root_note = vault.path.join("Root.md");
+        let nested_note = vault.path.join("a/b/Nested.md");
+        fs::write(&root_note, "[[Old]] and [[Old|alias]]").unwrap();
+        fs::write(&nested_note, "See [[Old#Heading]].\n[[Old|x]] [[Old]]").unwrap();
+
+        update_wiki_links(
+            &vault,
+            &vault.path.join("a/Old.md"),
+            &vault.path.join("a/New.md"),
+        )
+        .unwrap();
+
+        assert_eq!(
+            fs::read_to_string(&root_note).unwrap(),
+            "[[New]] and [[New|alias]]"
+        );
+        assert_eq!(
+            fs::read_to_string(&nested_note).unwrap(),
+            "See [[New#Heading]].\n[[New|x]] [[New]]"
+        );
+    }
+
+    #[test]
+    fn update_wiki_links_leaves_links_to_other_names_unchanged() {
+        let dir = tempdir().unwrap();
+        let vault = vault_at(dir.path().to_path_buf());
+        let content = "[[Old Note]] [[Older|Old]] [[My Old]] [[Old Note#Old]] Old";
+        let note = vault.path.join("Note.md");
+        fs::write(&note, content).unwrap();
+
+        update_wiki_links(
+            &vault,
+            &vault.path.join("Old.md"),
+            &vault.path.join("New.md"),
+        )
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(&note).unwrap(), content);
+    }
+
+    #[test]
+    fn update_wiki_links_keeps_notes_when_only_the_directory_changes() {
+        let dir = tempdir().unwrap();
+        let vault = vault_at(dir.path().to_path_buf());
+        let note = vault.path.join("Note.md");
+        fs::write(&note, "[[Same]]").unwrap();
+
+        update_wiki_links(
+            &vault,
+            &vault.path.join("a/Same.md"),
+            &vault.path.join("b/Same.md"),
+        )
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(&note).unwrap(), "[[Same]]");
+    }
 }
