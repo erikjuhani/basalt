@@ -894,12 +894,19 @@ mod tests {
     }
 
     #[test]
-    fn test_link_navigation_is_inert_while_editing() {
-        let mut state = vim_edit_state("See [[Note A]]\n");
-        update(Message::NextLink, Size::new(40, 10), &mut state);
+    fn test_link_navigation_moves_the_vim_normal_cursor() {
+        let content = "See [[Note A]] and https://x.com\n";
+        let mut state = vim_edit_state(content);
+        let size = Size::new(40, 10);
 
-        assert_eq!(state.cursor.source_offset(), 0);
-        assert_eq!(state.selected_link(), None);
+        update(Message::NextLink, size, &mut state);
+        assert_eq!(state.cursor.source_offset(), content.find("[[").unwrap());
+
+        update(Message::NextLink, size, &mut state);
+        assert_eq!(state.cursor.source_offset(), content.find("https").unwrap());
+
+        update(Message::PreviousLink, size, &mut state);
+        assert_eq!(state.cursor.source_offset(), content.find("[[").unwrap());
     }
 
     #[test]

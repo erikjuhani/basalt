@@ -108,6 +108,7 @@ Normal mode carries the motions you expect from vim. See [[Key mappings]] for th
 | `t` / `T`       | The same, stopping short of the character     |
 | `;` / `,`       | Repeat the last find, forward and in reverse  |
 | `gx`            | Follow the link under the cursor              |
+| `]o` / `[o`     | Move to the next / previous link              |
 
 ![[vim-motions.avif]]
 
