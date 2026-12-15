@@ -1387,4 +1387,153 @@ mod tests {
             Err(Error::Io(err)) if err.kind() == io::ErrorKind::NotFound
         ));
     }
+
+    fn write_note(path: &Path, content: &str) -> Note {
+        fs::write(path, content).unwrap();
+        Note::try_from((basename(path, Some("md")).unwrap(), path.to_path_buf())).unwrap()
+    }
+
+    #[test]
+    fn rename_note_keeps_content() {
+        let dir = tempdir().unwrap();
+        let note = write_note(&dir.path().join("Note.md"), "content");
+
+        let renamed = rename_note(note.clone(), "Renamed").unwrap();
+
+        assert_eq!(renamed.name(), "Renamed");
+        assert_eq!(renamed.path(), dir.path().join("Renamed.md"));
+        assert_eq!(fs::read_to_string(renamed.path()).unwrap(), "content");
+        assert!(!note.path().exists());
+    }
+
+    #[test]
+    fn rename_note_rejects_existing_name_and_keeps_both_notes() {
+        let dir = tempdir().unwrap();
+        let note = write_note(&dir.path().join("Note.md"), "note");
+        let other = write_note(&dir.path().join("Other.md"), "other");
+
+        assert!(is_io_error(
+            rename_note(note.clone(), "Other.md"),
+            io::ErrorKind::AlreadyExists
+        ));
+        assert_eq!(fs::read_to_string(note.path()).unwrap(), "note");
+        assert_eq!(fs::read_to_string(other.path()).unwrap(), "other");
+    }
+
+    #[test]
+    fn rename_note_rejects_empty_name() {
+        let dir = tempdir().unwrap();
+        let note = create_note(dir.path(), "Note").unwrap();
+
+        assert!(matches!(
+            rename_note(note, ""),
+            Err(Error::EmptyFileName(_))
+        ));
+    }
+
+    #[test]
+    fn rename_dir_moves_nested_entries() {
+        let dir = tempdir().unwrap();
+        let folder = create_dir(dir.path(), "Folder").unwrap();
+        create_note(folder.path(), "Inner").unwrap();
+
+        let renamed = rename_dir(folder.clone(), "Renamed").unwrap();
+
+        assert_eq!(renamed.name(), "Renamed");
+        assert_eq!(renamed.path(), dir.path().join("Renamed"));
+        assert!(renamed.path().join("Inner.md").is_file());
+        assert!(!folder.path().exists());
+    }
+
+    #[test]
+    fn rename_dir_rejects_existing_name_and_keeps_both_entries() {
+        let dir = tempdir().unwrap();
+        let folder = create_dir(dir.path(), "Folder").unwrap();
+        create_note(folder.path(), "Inner").unwrap();
+        create_dir(dir.path(), "Other").unwrap();
+        fs::write(dir.path().join("File"), "").unwrap();
+
+        for taken in ["Other", "File"] {
+            assert!(is_io_error(
+                rename_dir(folder.clone(), taken),
+                io::ErrorKind::AlreadyExists
+            ));
+        }
+        assert!(folder.path().join("Inner.md").is_file());
+        assert!(dir.path().join("Other").is_dir());
+        assert!(dir.path().join("File").is_file());
+    }
+
+    #[test]
+    fn rename_dir_rejects_empty_name() {
+        let dir = tempdir().unwrap();
+        let folder = create_dir(dir.path(), "Folder").unwrap();
+
+        assert!(matches!(
+            rename_dir(folder, ""),
+            Err(Error::EmptyFileName(_))
+        ));
+    }
+
+    #[test]
+    fn move_note_to_keeps_name_and_content() {
+        let dir = tempdir().unwrap();
+        let note = write_note(&dir.path().join("Note.md"), "content");
+        let archive = create_dir(dir.path(), "archive").unwrap();
+
+        let moved = move_note_to(note.clone(), archive).unwrap();
+
+        assert_eq!(moved.name(), "Note");
+        assert_eq!(moved.path(), dir.path().join("archive/Note.md"));
+        assert_eq!(fs::read_to_string(moved.path()).unwrap(), "content");
+        assert!(!note.path().exists());
+    }
+
+    #[test]
+    fn move_note_to_rejects_existing_name_and_keeps_both_notes() {
+        let dir = tempdir().unwrap();
+        let note = write_note(&dir.path().join("Note.md"), "source");
+        let archive = create_dir(dir.path(), "archive").unwrap();
+        let existing = write_note(&archive.path().join("Note.md"), "existing");
+
+        assert!(is_io_error(
+            move_note_to(note.clone(), archive),
+            io::ErrorKind::AlreadyExists
+        ));
+        assert_eq!(fs::read_to_string(note.path()).unwrap(), "source");
+        assert_eq!(fs::read_to_string(existing.path()).unwrap(), "existing");
+    }
+
+    #[test]
+    fn move_dir_to_moves_nested_entries() {
+        let dir = tempdir().unwrap();
+        let notes = create_dir(dir.path(), "notes").unwrap();
+        create_note(notes.path(), "Inner").unwrap();
+        let archive = create_dir(dir.path(), "archive").unwrap();
+
+        let moved = move_dir_to(notes.clone(), archive).unwrap();
+
+        assert_eq!(moved.name(), "notes");
+        assert_eq!(moved.path(), dir.path().join("archive/notes"));
+        assert!(moved.path().join("Inner.md").is_file());
+        assert!(!notes.path().exists());
+    }
+
+    #[test]
+    fn move_dir_to_rejects_existing_name_and_keeps_both_dirs() {
+        let dir = tempdir().unwrap();
+        let notes = create_dir(dir.path(), "notes").unwrap();
+        create_note(notes.path(), "Source").unwrap();
+        let archive = create_dir(dir.path(), "archive").unwrap();
+        let existing = create_dir(archive.path(), "notes").unwrap();
+        create_note(existing.path(), "Existing").unwrap();
+
+        assert!(is_io_error(
+            move_dir_to(notes.clone(), archive),
+            io::ErrorKind::AlreadyExists
+        ));
+        assert!(notes.path().join("Source.md").is_file());
+        assert!(existing.path().join("Existing.md").is_file());
+        assert!(!existing.path().join("Source.md").exists());
+    }
 }
