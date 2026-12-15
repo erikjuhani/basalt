@@ -1536,4 +1536,85 @@ mod tests {
         assert!(existing.path().join("Existing.md").is_file());
         assert!(!existing.path().join("Source.md").exists());
     }
+
+    #[test]
+    fn create_note_numbers_colliding_names_and_keeps_existing_content() {
+        let dir = tempdir().unwrap();
+        let first = create_note(dir.path(), "/notes/Note").unwrap();
+        fs::write(first.path(), "first").unwrap();
+
+        let second = create_note(dir.path(), "notes/Note.md").unwrap();
+        let third = create_note(dir.path(), "notes/Note").unwrap();
+
+        assert_eq!(first.path(), dir.path().join("notes/Note.md"));
+        assert_eq!(second.name(), "Note 1");
+        assert_eq!(second.path(), dir.path().join("notes/Note 1.md"));
+        assert_eq!(third.name(), "Note 2");
+        assert_eq!(fs::read_to_string(first.path()).unwrap(), "first");
+        assert_eq!(fs::read_to_string(second.path()).unwrap(), "");
+    }
+
+    #[test]
+    fn create_dir_numbers_colliding_names() {
+        let dir = tempdir().unwrap();
+        let first = create_dir(dir.path(), "/sub/Folder").unwrap();
+        create_note(first.path(), "Inner").unwrap();
+        fs::write(dir.path().join("sub/Folder 1"), "").unwrap();
+
+        let second = create_dir(dir.path(), "sub/Folder").unwrap();
+
+        assert_eq!(first.path(), dir.path().join("sub/Folder"));
+        assert_eq!(second.name(), "Folder 2");
+        assert!(second.path().is_dir());
+        assert!(first.path().join("Inner.md").is_file());
+    }
+
+    #[test]
+    fn create_untitled_note_and_dir_number_their_own_kind() {
+        let dir = tempdir().unwrap();
+        let names = |entries: [&str; 2]| entries.map(str::to_string);
+
+        let notes = [(); 2].map(|_| create_untitled_note(dir.path()).unwrap());
+        let dirs = [(); 2].map(|_| create_untitled_dir(dir.path()).unwrap());
+
+        assert_eq!(
+            notes.each_ref().map(|note| note.name().to_string()),
+            names(["Untitled", "Untitled 1"])
+        );
+        assert_eq!(
+            dirs.each_ref().map(|dir| dir.name().to_string()),
+            names(["Untitled", "Untitled 1"])
+        );
+        assert!(notes.iter().all(|note| note.path().is_file()));
+        assert!(dirs.iter().all(|dir| dir.path().is_dir()));
+    }
+
+    #[test]
+    fn find_available_path_name_takes_the_first_free_number() {
+        let dir = tempdir().unwrap();
+        ["Note.md", "Note 1.md", "Note 3.md", "Note 2"]
+            .iter()
+            .for_each(|name| fs::write(dir.path().join(name), "").unwrap());
+
+        assert_eq!(
+            find_available_path_name(dir.path(), "/Note", Some("md")).unwrap(),
+            ("Note 2".to_string(), dir.path().join("Note 2.md"))
+        );
+        assert_eq!(
+            find_available_path_name(dir.path(), "Note", None).unwrap(),
+            ("Note".to_string(), dir.path().join("Note"))
+        );
+    }
+
+    #[test]
+    fn find_available_path_name_gives_up_after_max_attempts() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("Note.md"), "").unwrap();
+        (1..=999).for_each(|n| fs::write(dir.path().join(format!("Note {n}.md")), "").unwrap());
+
+        assert!(matches!(
+            find_available_path_name(dir.path(), "Note", Some("md")),
+            Err(Error::MaxAttemptsExceeded { name, max_attempts: 999 }) if name == "Note"
+        ));
+    }
 }
