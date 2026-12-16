@@ -1006,14 +1006,17 @@ mod tests {
     }
 
     #[test]
-    fn rename_note_keeps_dots_in_name() {
+    fn rename_note_keeps_dots_and_content() {
         let dir = tempdir().unwrap();
         let note = create_note(dir.path(), "Note").unwrap();
-        let note = rename_note(note, "57.02 Notes").unwrap();
+        fs::write(note.path(), "content").unwrap();
 
-        assert_eq!(note.name(), "57.02 Notes");
-        assert_eq!(note.path(), dir.path().join("57.02 Notes.md"));
-        assert!(note.path().exists());
+        let renamed = rename_note(note.clone(), "57.02 Notes").unwrap();
+
+        assert_eq!(renamed.name(), "57.02 Notes");
+        assert_eq!(renamed.path(), dir.path().join("57.02 Notes.md"));
+        assert_eq!(fs::read_to_string(renamed.path()).unwrap(), "content");
+        assert!(!note.path().exists());
     }
 
     fn vault_at(path: PathBuf) -> Vault {
@@ -1085,21 +1088,6 @@ mod tests {
             ]
             .map(|name| vault.path.join(TRASH_DIR).join(name))
         );
-    }
-
-    #[test]
-    fn trash_and_restore_move_nested_entries_of_a_directory() {
-        let dir = tempdir().unwrap();
-        let vault = vault_at(dir.path().to_path_buf());
-        let folder = create_dir(&vault.path, "Folder").unwrap();
-        create_note(folder.path(), "Inner").unwrap();
-
-        let trashed = vault.trash(entry(folder.path())).unwrap();
-        assert_eq!(trashed, entry(&vault.path.join(".trash/Folder")));
-
-        let restored = vault.restore(trashed, &root(&vault)).unwrap();
-        assert_eq!(restored, entry(folder.path()));
-        assert!(vault.path.join("Folder/Inner.md").is_file());
     }
 
     #[test]
@@ -1354,37 +1342,326 @@ mod tests {
         assert_eq!(restored.path(), note.path());
     }
 
+    fn write_note(path: &Path, content: &str) -> Note {
+        fs::write(path, content).unwrap();
+        Note::try_from((basename(path, Some("md")).unwrap(), path.to_path_buf())).unwrap()
+    }
+
     #[test]
-    fn delete_note_moves_to_trash_preserves_collisions_and_restores() {
+    fn rename_note_rejects_existing_name_and_keeps_both_notes() {
         let dir = tempdir().unwrap();
-        let vault = Vault {
-            path: dir.path().to_path_buf(),
-            ..Default::default()
-        };
-        let notes_dir = create_dir(&vault.path, "notes").unwrap();
+        let note = write_note(&dir.path().join("Note.md"), "note");
+        let other = write_note(&dir.path().join("Other.md"), "other");
 
-        let first = create_note(notes_dir.path(), "57.02 Café").unwrap();
-        fs::write(first.path(), "v1").unwrap();
-        let trashed_first = vault.delete_note(first.clone()).unwrap();
-        assert!(!first.path().exists());
-        assert_eq!(
-            trashed_first.path(),
-            vault.path.join(".trash/57.02 Café.md")
-        );
-
-        let second = create_note(notes_dir.path(), "57.02 Café").unwrap();
-        let trashed_second = vault.delete_note(second).unwrap();
-        assert_eq!(
-            trashed_second.path(),
-            vault.path.join(".trash/57.02 Café 1.md")
-        );
-
-        let restored = vault.restore(trashed_first, &notes_dir).unwrap();
-        assert_eq!(restored.path(), first.path());
-        assert_eq!(fs::read_to_string(restored.path()).unwrap(), "v1");
-        assert!(matches!(
-            vault.delete_note(Note::new_unchecked("Missing", &vault.path.join("Missing.md"))),
-            Err(Error::Io(err)) if err.kind() == io::ErrorKind::NotFound
+        assert!(is_io_error(
+            rename_note(note.clone(), "Other.md"),
+            io::ErrorKind::AlreadyExists
         ));
+        assert_eq!(fs::read_to_string(note.path()).unwrap(), "note");
+        assert_eq!(fs::read_to_string(other.path()).unwrap(), "other");
+    }
+
+    #[test]
+    fn rename_note_rejects_empty_name() {
+        let dir = tempdir().unwrap();
+        let note = create_note(dir.path(), "Note").unwrap();
+
+        assert!(matches!(
+            rename_note(note, ""),
+            Err(Error::EmptyFileName(_))
+        ));
+    }
+
+    #[test]
+    fn rename_dir_moves_nested_entries() {
+        let dir = tempdir().unwrap();
+        let folder = create_dir(dir.path(), "Folder").unwrap();
+        create_note(folder.path(), "Inner").unwrap();
+
+        let renamed = rename_dir(folder.clone(), "Renamed").unwrap();
+
+        assert!(renamed.path().join("Inner.md").is_file());
+        assert!(!folder.path().exists());
+    }
+
+    #[test]
+    fn rename_dir_rejects_existing_name_and_keeps_both_entries() {
+        let dir = tempdir().unwrap();
+        let folder = create_dir(dir.path(), "Folder").unwrap();
+        create_note(folder.path(), "Inner").unwrap();
+        create_dir(dir.path(), "Other").unwrap();
+        fs::write(dir.path().join("File"), "").unwrap();
+
+        for taken in ["Other", "File"] {
+            assert!(is_io_error(
+                rename_dir(folder.clone(), taken),
+                io::ErrorKind::AlreadyExists
+            ));
+        }
+        assert!(folder.path().join("Inner.md").is_file());
+        assert!(dir.path().join("Other").is_dir());
+        assert!(dir.path().join("File").is_file());
+    }
+
+    #[test]
+    fn rename_dir_rejects_empty_name() {
+        let dir = tempdir().unwrap();
+        let folder = create_dir(dir.path(), "Folder").unwrap();
+
+        assert!(matches!(
+            rename_dir(folder, ""),
+            Err(Error::EmptyFileName(_))
+        ));
+    }
+
+    #[test]
+    fn move_note_to_keeps_content_and_removes_the_source() {
+        let dir = tempdir().unwrap();
+        let note = write_note(&dir.path().join("Note.md"), "content");
+        let archive = create_dir(dir.path(), "archive").unwrap();
+
+        let moved = move_note_to(note.clone(), archive).unwrap();
+
+        assert_eq!(fs::read_to_string(moved.path()).unwrap(), "content");
+        assert!(!note.path().exists());
+    }
+
+    #[test]
+    fn move_note_to_rejects_existing_name_and_keeps_both_notes() {
+        let dir = tempdir().unwrap();
+        let note = write_note(&dir.path().join("Note.md"), "source");
+        let archive = create_dir(dir.path(), "archive").unwrap();
+        let existing = write_note(&archive.path().join("Note.md"), "existing");
+
+        assert!(is_io_error(
+            move_note_to(note.clone(), archive),
+            io::ErrorKind::AlreadyExists
+        ));
+        assert_eq!(fs::read_to_string(note.path()).unwrap(), "source");
+        assert_eq!(fs::read_to_string(existing.path()).unwrap(), "existing");
+    }
+
+    #[test]
+    fn move_dir_to_moves_nested_entries() {
+        let dir = tempdir().unwrap();
+        let notes = create_dir(dir.path(), "notes").unwrap();
+        create_note(notes.path(), "Inner").unwrap();
+        let archive = create_dir(dir.path(), "archive").unwrap();
+
+        let moved = move_dir_to(notes.clone(), archive).unwrap();
+
+        assert!(moved.path().join("Inner.md").is_file());
+        assert!(!notes.path().exists());
+    }
+
+    #[test]
+    fn move_dir_to_rejects_existing_name_and_keeps_both_dirs() {
+        let dir = tempdir().unwrap();
+        let notes = create_dir(dir.path(), "notes").unwrap();
+        create_note(notes.path(), "Source").unwrap();
+        let archive = create_dir(dir.path(), "archive").unwrap();
+        let existing = create_dir(archive.path(), "notes").unwrap();
+        create_note(existing.path(), "Existing").unwrap();
+
+        assert!(is_io_error(
+            move_dir_to(notes.clone(), archive),
+            io::ErrorKind::AlreadyExists
+        ));
+        assert!(notes.path().join("Source.md").is_file());
+        assert!(existing.path().join("Existing.md").is_file());
+        assert!(!existing.path().join("Source.md").exists());
+    }
+
+    #[test]
+    fn create_note_numbers_colliding_names_and_keeps_existing_content() {
+        let dir = tempdir().unwrap();
+        let first = create_note(dir.path(), "/notes/Note").unwrap();
+        fs::write(first.path(), "first").unwrap();
+
+        let second = create_note(dir.path(), "notes/Note.md").unwrap();
+        let third = create_note(dir.path(), "notes/Note").unwrap();
+
+        assert_eq!(first.path(), dir.path().join("notes/Note.md"));
+        assert_eq!(second.name(), "Note 1");
+        assert_eq!(second.path(), dir.path().join("notes/Note 1.md"));
+        assert_eq!(third.name(), "Note 2");
+        assert_eq!(fs::read_to_string(first.path()).unwrap(), "first");
+        assert_eq!(fs::read_to_string(second.path()).unwrap(), "");
+    }
+
+    #[test]
+    fn create_dir_numbers_colliding_names() {
+        let dir = tempdir().unwrap();
+        let first = create_dir(dir.path(), "/sub/Folder").unwrap();
+        create_note(first.path(), "Inner").unwrap();
+        fs::write(dir.path().join("sub/Folder 1"), "").unwrap();
+
+        let second = create_dir(dir.path(), "sub/Folder").unwrap();
+
+        assert_eq!(first.path(), dir.path().join("sub/Folder"));
+        assert_eq!(second.name(), "Folder 2");
+        assert!(second.path().is_dir());
+        assert!(first.path().join("Inner.md").is_file());
+    }
+
+    #[test]
+    fn create_untitled_note_and_dir_do_not_collide() {
+        let dir = tempdir().unwrap();
+
+        let note = create_untitled_note(dir.path()).unwrap();
+        let folder = create_untitled_dir(dir.path()).unwrap();
+
+        assert_eq!((note.name(), folder.name()), ("Untitled", "Untitled"));
+        assert!(note.path().is_file());
+        assert!(folder.path().is_dir());
+    }
+
+    #[test]
+    fn find_available_path_name_takes_the_first_free_number() {
+        let dir = tempdir().unwrap();
+        ["Note.md", "Note 1.md", "Note 3.md", "Note 2"]
+            .iter()
+            .for_each(|name| fs::write(dir.path().join(name), "").unwrap());
+
+        assert_eq!(
+            find_available_path_name(dir.path(), "/Note", Some("md")).unwrap(),
+            ("Note 2".to_string(), dir.path().join("Note 2.md"))
+        );
+        assert_eq!(
+            find_available_path_name(dir.path(), "Note", None).unwrap(),
+            ("Note".to_string(), dir.path().join("Note"))
+        );
+    }
+
+    #[test]
+    fn find_available_path_name_gives_up_after_max_attempts() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("Note.md"), "").unwrap();
+        (1..=999).for_each(|n| fs::write(dir.path().join(format!("Note {n}.md")), "").unwrap());
+
+        assert!(matches!(
+            find_available_path_name(dir.path(), "Note", Some("md")),
+            Err(Error::MaxAttemptsExceeded { name, max_attempts: 999 }) if name == "Note"
+        ));
+    }
+
+    #[test]
+    fn update_wiki_links_rewrites_plain_aliased_and_heading_links_in_subdirectories() {
+        let dir = tempdir().unwrap();
+        let vault = vault_at(dir.path().to_path_buf());
+        fs::create_dir_all(vault.path.join("a/b")).unwrap();
+        let root_note = vault.path.join("Root.md");
+        let nested_note = vault.path.join("a/b/Nested.md");
+        fs::write(&root_note, "[[Old]] and [[Old|alias]]").unwrap();
+        fs::write(&nested_note, "See [[Old#Heading]].\n[[Old|x]] [[Old]]").unwrap();
+
+        update_wiki_links(
+            &vault,
+            &vault.path.join("a/Old.md"),
+            &vault.path.join("a/New.md"),
+        )
+        .unwrap();
+
+        assert_eq!(
+            fs::read_to_string(&root_note).unwrap(),
+            "[[New]] and [[New|alias]]"
+        );
+        assert_eq!(
+            fs::read_to_string(&nested_note).unwrap(),
+            "See [[New#Heading]].\n[[New|x]] [[New]]"
+        );
+    }
+
+    #[test]
+    fn update_wiki_links_leaves_links_to_other_names_unchanged() {
+        let dir = tempdir().unwrap();
+        let vault = vault_at(dir.path().to_path_buf());
+        let content = "[[Old Note]] [[Older|Old]] [[My Old]] [[Old Note#Old]] Old";
+        let note = vault.path.join("Note.md");
+        fs::write(&note, content).unwrap();
+
+        update_wiki_links(
+            &vault,
+            &vault.path.join("Old.md"),
+            &vault.path.join("New.md"),
+        )
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(&note).unwrap(), content);
+    }
+
+    #[test]
+    fn trash_takes_the_note_out_of_the_vault_and_keeps_its_content() {
+        let dir = tempdir().unwrap();
+        let vault = vault_at(dir.path().to_path_buf());
+        let folder = create_dir(&vault.path, "Folder").unwrap();
+        let note = write_note(&folder.path().join("Note.md"), "content");
+
+        let trashed = vault.delete_note(note).unwrap();
+
+        assert_eq!(fs::read_to_string(trashed.path()).unwrap(), "content");
+        assert!(folder.path().is_dir());
+        assert_eq!(names(&vault.entries()), ["Folder"]);
+        assert!(vault.notes().is_empty());
+        assert_eq!(vault.find_note("Note"), None);
+    }
+
+    #[test]
+    fn restore_brings_back_each_trashed_entry_with_its_content() {
+        let dir = tempdir().unwrap();
+        let vault = vault_at(dir.path().to_path_buf());
+        let notes = create_dir(&vault.path, "notes").unwrap();
+        let folder = create_dir(&vault.path, "Folder").unwrap();
+        write_note(&folder.path().join("Inner.md"), "inner");
+        let image = vault.path.join("image.png");
+        fs::write(&image, [0xff, 0xfe]).unwrap();
+        let first = write_note(&notes.path().join("57.02 Café.md"), "first");
+        let second = write_note(&vault.path.join("57.02 Café.md"), "second");
+
+        let trashed: Vec<VaultEntry> = [
+            entry(folder.path()),
+            entry(&image),
+            VaultEntry::File(first.clone()),
+            VaultEntry::File(second),
+        ]
+        .into_iter()
+        .map(|entry| vault.trash(entry).unwrap())
+        .collect();
+        let destinations = [root(&vault), root(&vault), notes, root(&vault)];
+        trashed
+            .into_iter()
+            .zip(destinations)
+            .for_each(|(trashed, to)| {
+                vault.restore(trashed, &to).unwrap();
+            });
+
+        assert!(vault.trashed().unwrap().is_empty());
+        assert_eq!(
+            fs::read_to_string(folder.path().join("Inner.md")).unwrap(),
+            "inner"
+        );
+        assert_eq!(fs::read(&image).unwrap(), [0xff, 0xfe]);
+        assert_eq!(fs::read_to_string(first.path()).unwrap(), "first");
+        assert_eq!(
+            fs::read_to_string(vault.path.join("57.02 Café 1.md")).unwrap(),
+            "second"
+        );
+    }
+
+    #[test]
+    fn update_wiki_links_leaves_trashed_notes_unchanged() {
+        let dir = tempdir().unwrap();
+        let vault = vault_at(dir.path().to_path_buf());
+        let note = write_note(&vault.path.join("Note.md"), "[[Old]]");
+        let trashed = vault.delete_note(note).unwrap();
+
+        update_wiki_links(
+            &vault,
+            &vault.path.join("Old.md"),
+            &vault.path.join("New.md"),
+        )
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(trashed.path()).unwrap(), "[[Old]]");
     }
 }
