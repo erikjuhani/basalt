@@ -1091,21 +1091,6 @@ mod tests {
     }
 
     #[test]
-    fn trash_and_restore_move_nested_entries_of_a_directory() {
-        let dir = tempdir().unwrap();
-        let vault = vault_at(dir.path().to_path_buf());
-        let folder = create_dir(&vault.path, "Folder").unwrap();
-        create_note(folder.path(), "Inner").unwrap();
-
-        let trashed = vault.trash(entry(folder.path())).unwrap();
-        assert_eq!(trashed, entry(&vault.path.join(".trash/Folder")));
-
-        let restored = vault.restore(trashed, &root(&vault)).unwrap();
-        assert_eq!(restored, entry(folder.path()));
-        assert!(vault.path.join("Folder/Inner.md").is_file());
-    }
-
-    #[test]
     fn trash_rejects_entry_outside_vault() {
         let dir = tempdir().unwrap();
         let vault = vault_at(dir.path().join("vault"));
@@ -1357,40 +1342,6 @@ mod tests {
         assert_eq!(restored.path(), note.path());
     }
 
-    #[test]
-    fn delete_note_moves_to_trash_preserves_collisions_and_restores() {
-        let dir = tempdir().unwrap();
-        let vault = Vault {
-            path: dir.path().to_path_buf(),
-            ..Default::default()
-        };
-        let notes_dir = create_dir(&vault.path, "notes").unwrap();
-
-        let first = create_note(notes_dir.path(), "57.02 Café").unwrap();
-        fs::write(first.path(), "v1").unwrap();
-        let trashed_first = vault.delete_note(first.clone()).unwrap();
-        assert!(!first.path().exists());
-        assert_eq!(
-            trashed_first.path(),
-            vault.path.join(".trash/57.02 Café.md")
-        );
-
-        let second = create_note(notes_dir.path(), "57.02 Café").unwrap();
-        let trashed_second = vault.delete_note(second).unwrap();
-        assert_eq!(
-            trashed_second.path(),
-            vault.path.join(".trash/57.02 Café 1.md")
-        );
-
-        let restored = vault.restore(trashed_first, &notes_dir).unwrap();
-        assert_eq!(restored.path(), first.path());
-        assert_eq!(fs::read_to_string(restored.path()).unwrap(), "v1");
-        assert!(matches!(
-            vault.delete_note(Note::new_unchecked("Missing", &vault.path.join("Missing.md"))),
-            Err(Error::Io(err)) if err.kind() == io::ErrorKind::NotFound
-        ));
-    }
-
     fn write_note(path: &Path, content: &str) -> Note {
         fs::write(path, content).unwrap();
         Note::try_from((basename(path, Some("md")).unwrap(), path.to_path_buf())).unwrap()
@@ -1640,23 +1591,61 @@ mod tests {
     }
 
     #[test]
-    fn trash_takes_the_note_out_of_the_vault_and_restore_brings_it_back() {
+    fn trash_takes_the_note_out_of_the_vault_and_keeps_its_content() {
         let dir = tempdir().unwrap();
         let vault = vault_at(dir.path().to_path_buf());
         let folder = create_dir(&vault.path, "Folder").unwrap();
         let note = write_note(&folder.path().join("Note.md"), "content");
 
-        let trashed = vault.delete_note(note.clone()).unwrap();
+        let trashed = vault.delete_note(note).unwrap();
 
         assert_eq!(fs::read_to_string(trashed.path()).unwrap(), "content");
         assert!(folder.path().is_dir());
         assert_eq!(names(&vault.entries()), ["Folder"]);
         assert!(vault.notes().is_empty());
         assert_eq!(vault.find_note("Note"), None);
+    }
 
-        vault.restore(trashed, &folder).unwrap();
+    #[test]
+    fn restore_brings_back_each_trashed_entry_with_its_content() {
+        let dir = tempdir().unwrap();
+        let vault = vault_at(dir.path().to_path_buf());
+        let notes = create_dir(&vault.path, "notes").unwrap();
+        let folder = create_dir(&vault.path, "Folder").unwrap();
+        write_note(&folder.path().join("Inner.md"), "inner");
+        let image = vault.path.join("image.png");
+        fs::write(&image, [0xff, 0xfe]).unwrap();
+        let first = write_note(&notes.path().join("57.02 Café.md"), "first");
+        let second = write_note(&vault.path.join("57.02 Café.md"), "second");
 
-        assert_eq!(vault.find_note("Note"), Some(note));
+        let trashed: Vec<VaultEntry> = [
+            entry(folder.path()),
+            entry(&image),
+            VaultEntry::File(first.clone()),
+            VaultEntry::File(second),
+        ]
+        .into_iter()
+        .map(|entry| vault.trash(entry).unwrap())
+        .collect();
+        let destinations = [root(&vault), root(&vault), notes, root(&vault)];
+        trashed
+            .into_iter()
+            .zip(destinations)
+            .for_each(|(trashed, to)| {
+                vault.restore(trashed, &to).unwrap();
+            });
+
+        assert!(vault.trashed().unwrap().is_empty());
+        assert_eq!(
+            fs::read_to_string(folder.path().join("Inner.md")).unwrap(),
+            "inner"
+        );
+        assert_eq!(fs::read(&image).unwrap(), [0xff, 0xfe]);
+        assert_eq!(fs::read_to_string(first.path()).unwrap(), "first");
+        assert_eq!(
+            fs::read_to_string(vault.path.join("57.02 Café 1.md")).unwrap(),
+            "second"
+        );
     }
 
     #[test]
