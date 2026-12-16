@@ -7,7 +7,14 @@ use crate::{
     note_editor::ast::{HeadingLevel, Node},
 };
 
-use super::item::{FindItem, Flatten, Item};
+use super::item::{FindItem, Flatten, Item, Ranges};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Section {
+    pub range: Range<usize>,
+    pub position: usize,
+    pub total: usize,
+}
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct OutlineState {
@@ -15,6 +22,7 @@ pub struct OutlineState {
     pub(crate) items: Vec<Item>,
     pub(crate) open: bool,
     pub(crate) list_state: ListState,
+    pub(crate) top_block_idx: usize,
     pub(crate) active: bool,
     pub(crate) symbols: Symbols,
     pub(crate) theme: Theme,
@@ -168,6 +176,22 @@ impl OutlineState {
         }
     }
 
+    pub fn set_top_block(&mut self, block_idx: usize) {
+        self.top_block_idx = block_idx;
+    }
+
+    pub fn current_section(&self) -> Option<Section> {
+        let ranges = self.items.ranges();
+        ranges
+            .iter()
+            .position(|range| range.contains(&self.top_block_idx))
+            .map(|index| Section {
+                range: ranges[index].clone(),
+                position: index + 1,
+                total: ranges.len(),
+            })
+    }
+
     pub fn set_active(&mut self, active: bool) {
         self.active = active;
     }
@@ -299,5 +323,51 @@ impl OutlineState {
     pub fn previous(&mut self, amount: usize) {
         let index = self.list_state.selected().map(|i| i.saturating_sub(amount));
         self.list_state.select(index);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{config::Symbols, note_editor::parser};
+
+    use super::*;
+
+    fn outline(markdown: &str) -> OutlineState {
+        OutlineState::new(&parser::from_str(markdown), 0, true, &Symbols::unicode())
+    }
+
+    fn position(state: &OutlineState) -> Option<(usize, usize)> {
+        state
+            .current_section()
+            .map(|section| (section.position, section.total))
+    }
+
+    #[test]
+    fn test_a_note_with_only_an_h1_has_one_item() {
+        let state = outline("# Home\n\nSome text.\n");
+
+        assert_eq!(state.items.flatten().len(), 1);
+    }
+
+    #[test]
+    fn test_current_section_follows_the_top_block() {
+        let mut state = outline("intro\n\n# A\n\ntext\n\n## B\n\n### C\n\ntext\n");
+
+        assert_eq!(position(&state), None);
+
+        state.set_top_block(1);
+        assert_eq!(position(&state), Some((1, 3)));
+
+        state.set_top_block(4);
+        assert_eq!(position(&state), Some((3, 3)));
+    }
+
+    #[test]
+    fn test_current_section_counts_collapsed_headings() {
+        let mut state = outline("# A\n## B\n## C\n");
+        state.collapse_all();
+        state.set_top_block(2);
+
+        assert_eq!(position(&state), Some((3, 3)));
     }
 }
