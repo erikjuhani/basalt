@@ -110,6 +110,7 @@ At depth 0 the first marker is used, at depth 1 the second and so on. When the d
 | `outline_heading_dot`        | Heading dot in collapsed outline       | `·`     | `.`   | `·`       |
 | `outline_heading_expanded`   | Expanded heading in collapsed outline  | `✺`     | `v`   | `✺`       |
 | `outline_heading_collapsed`  | Collapsed heading in collapsed outline | `◦`     | `>`   | `◦`       |
+| `outline_current`            | Current section marker                 | `●`     | `*`   | `●`       |
 
 ## Font styles
 
