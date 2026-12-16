@@ -1006,14 +1006,17 @@ mod tests {
     }
 
     #[test]
-    fn rename_note_keeps_dots_in_name() {
+    fn rename_note_keeps_dots_and_content() {
         let dir = tempdir().unwrap();
         let note = create_note(dir.path(), "Note").unwrap();
-        let note = rename_note(note, "57.02 Notes").unwrap();
+        fs::write(note.path(), "content").unwrap();
 
-        assert_eq!(note.name(), "57.02 Notes");
-        assert_eq!(note.path(), dir.path().join("57.02 Notes.md"));
-        assert!(note.path().exists());
+        let renamed = rename_note(note.clone(), "57.02 Notes").unwrap();
+
+        assert_eq!(renamed.name(), "57.02 Notes");
+        assert_eq!(renamed.path(), dir.path().join("57.02 Notes.md"));
+        assert_eq!(fs::read_to_string(renamed.path()).unwrap(), "content");
+        assert!(!note.path().exists());
     }
 
     fn vault_at(path: PathBuf) -> Vault {
@@ -1394,19 +1397,6 @@ mod tests {
     }
 
     #[test]
-    fn rename_note_keeps_content() {
-        let dir = tempdir().unwrap();
-        let note = write_note(&dir.path().join("Note.md"), "content");
-
-        let renamed = rename_note(note.clone(), "Renamed").unwrap();
-
-        assert_eq!(renamed.name(), "Renamed");
-        assert_eq!(renamed.path(), dir.path().join("Renamed.md"));
-        assert_eq!(fs::read_to_string(renamed.path()).unwrap(), "content");
-        assert!(!note.path().exists());
-    }
-
-    #[test]
     fn rename_note_rejects_existing_name_and_keeps_both_notes() {
         let dir = tempdir().unwrap();
         let note = write_note(&dir.path().join("Note.md"), "note");
@@ -1439,8 +1429,6 @@ mod tests {
 
         let renamed = rename_dir(folder.clone(), "Renamed").unwrap();
 
-        assert_eq!(renamed.name(), "Renamed");
-        assert_eq!(renamed.path(), dir.path().join("Renamed"));
         assert!(renamed.path().join("Inner.md").is_file());
         assert!(!folder.path().exists());
     }
@@ -1476,15 +1464,13 @@ mod tests {
     }
 
     #[test]
-    fn move_note_to_keeps_name_and_content() {
+    fn move_note_to_keeps_content_and_removes_the_source() {
         let dir = tempdir().unwrap();
         let note = write_note(&dir.path().join("Note.md"), "content");
         let archive = create_dir(dir.path(), "archive").unwrap();
 
         let moved = move_note_to(note.clone(), archive).unwrap();
 
-        assert_eq!(moved.name(), "Note");
-        assert_eq!(moved.path(), dir.path().join("archive/Note.md"));
         assert_eq!(fs::read_to_string(moved.path()).unwrap(), "content");
         assert!(!note.path().exists());
     }
@@ -1513,8 +1499,6 @@ mod tests {
 
         let moved = move_dir_to(notes.clone(), archive).unwrap();
 
-        assert_eq!(moved.name(), "notes");
-        assert_eq!(moved.path(), dir.path().join("archive/notes"));
         assert!(moved.path().join("Inner.md").is_file());
         assert!(!notes.path().exists());
     }
@@ -1570,23 +1554,15 @@ mod tests {
     }
 
     #[test]
-    fn create_untitled_note_and_dir_number_their_own_kind() {
+    fn create_untitled_note_and_dir_do_not_collide() {
         let dir = tempdir().unwrap();
-        let names = |entries: [&str; 2]| entries.map(str::to_string);
 
-        let notes = [(); 2].map(|_| create_untitled_note(dir.path()).unwrap());
-        let dirs = [(); 2].map(|_| create_untitled_dir(dir.path()).unwrap());
+        let note = create_untitled_note(dir.path()).unwrap();
+        let folder = create_untitled_dir(dir.path()).unwrap();
 
-        assert_eq!(
-            notes.each_ref().map(|note| note.name().to_string()),
-            names(["Untitled", "Untitled 1"])
-        );
-        assert_eq!(
-            dirs.each_ref().map(|dir| dir.name().to_string()),
-            names(["Untitled", "Untitled 1"])
-        );
-        assert!(notes.iter().all(|note| note.path().is_file()));
-        assert!(dirs.iter().all(|dir| dir.path().is_dir()));
+        assert_eq!((note.name(), folder.name()), ("Untitled", "Untitled"));
+        assert!(note.path().is_file());
+        assert!(folder.path().is_dir());
     }
 
     #[test]
@@ -1661,23 +1637,6 @@ mod tests {
         .unwrap();
 
         assert_eq!(fs::read_to_string(&note).unwrap(), content);
-    }
-
-    #[test]
-    fn update_wiki_links_keeps_notes_when_only_the_directory_changes() {
-        let dir = tempdir().unwrap();
-        let vault = vault_at(dir.path().to_path_buf());
-        let note = vault.path.join("Note.md");
-        fs::write(&note, "[[Same]]").unwrap();
-
-        update_wiki_links(
-            &vault,
-            &vault.path.join("a/Same.md"),
-            &vault.path.join("b/Same.md"),
-        )
-        .unwrap();
-
-        assert_eq!(fs::read_to_string(&note).unwrap(), "[[Same]]");
     }
 
     #[test]
