@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use item::{Flatten, Item};
 pub use state::OutlineState;
 
@@ -25,6 +27,7 @@ pub enum Message {
     Down,
     Select,
     SelectAt(usize),
+    SetTopBlock(usize),
     SetNodes(Vec<Node>),
     Expand,
     Toggle,
@@ -39,6 +42,7 @@ pub fn update<'a>(message: &Message, state: &mut OutlineState) -> Option<AppMess
         Message::Down => state.next(1),
         Message::Expand => state.toggle_item(),
         Message::SelectAt(index) => state.select_at(*index),
+        Message::SetTopBlock(index) => state.set_top_block(*index),
         Message::SetNodes(nodes) => state.set_nodes(nodes),
 
         Message::SwitchPaneNext => {
@@ -71,15 +75,33 @@ pub fn update<'a>(message: &Message, state: &mut OutlineState) -> Option<AppMess
 pub struct Outline;
 
 trait AsListItems {
-    fn to_list_items<'a>(&'a self, symbols: &'a Symbols, theme: &Theme) -> Vec<ListItem<'a>>;
-    fn to_collapsed_items<'a>(&'a self, symbols: &'a Symbols, theme: &Theme) -> Vec<ListItem<'a>>;
+    fn to_list_items<'a>(
+        &'a self,
+        symbols: &'a Symbols,
+        theme: &Theme,
+        current: Option<&'a Range<usize>>,
+    ) -> Vec<ListItem<'a>>;
+    fn to_collapsed_items<'a>(
+        &'a self,
+        symbols: &'a Symbols,
+        theme: &Theme,
+        current: Option<&'a Range<usize>>,
+    ) -> Vec<ListItem<'a>>;
 }
 
 impl AsListItems for Vec<Item> {
-    fn to_collapsed_items<'a>(&'a self, symbols: &'a Symbols, theme: &Theme) -> Vec<ListItem<'a>> {
+    fn to_collapsed_items<'a>(
+        &'a self,
+        symbols: &'a Symbols,
+        theme: &Theme,
+        current: Option<&'a Range<usize>>,
+    ) -> Vec<ListItem<'a>> {
         self.flatten()
             .iter()
             .map(|item| match item {
+                item if Some(item.get_range()) == current => {
+                    ListItem::new(Line::from(symbols.outline_current.as_str())).fg(theme.accent)
+                }
                 Item::Heading { .. } => {
                     ListItem::new(Line::from(symbols.outline_heading_dot.as_str()))
                         .fg(theme.muted)
@@ -99,67 +121,73 @@ impl AsListItems for Vec<Item> {
             .collect()
     }
 
-    fn to_list_items<'a>(&'a self, symbols: &'a Symbols, theme: &Theme) -> Vec<ListItem<'a>> {
-        fn list_item<'a>(
-            indentation: Span<'a>,
-            symbol: Span<'a>,
-            content: Span<'a>,
-        ) -> ListItem<'a> {
-            ListItem::new(Line::from([indentation, symbol, content].to_vec()))
-        }
-
+    fn to_list_items<'a>(
+        &'a self,
+        symbols: &'a Symbols,
+        theme: &Theme,
+        current: Option<&'a Range<usize>>,
+    ) -> Vec<ListItem<'a>> {
         fn to_list_items_inner<'a>(
             depth: usize,
             symbols: &'a Symbols,
             theme: Theme,
+            current: Option<&'a Range<usize>>,
         ) -> impl Fn(&'a Item) -> Vec<ListItem<'a>> {
             let muted = theme.muted;
-            let text = theme.text;
-            let indentation = if depth > 0 {
-                Span::raw(format!("{} ", symbols.outline_indent).repeat(depth)).fg(muted)
-            } else {
-                Span::raw("  ".repeat(depth))
-            };
-            let expanded_marker = Span::from(format!("{} ", symbols.outline_expanded)).fg(muted);
-            let collapsed_marker = Span::from(format!("{} ", symbols.outline_collapsed)).fg(muted);
-            move |item| match item {
-                Item::Heading { content, .. } => vec![list_item(
-                    indentation.clone(),
-                    "  ".into(),
-                    Span::raw(content).fg(text),
-                )],
-                Item::HeadingEntry {
-                    expanded: true,
-                    children,
-                    content,
-                    ..
-                } => {
-                    let mut items = vec![list_item(
+            let indentation =
+                Span::raw(format!("{} ", symbols.outline_indent).repeat(depth)).fg(muted);
+            move |item| {
+                let (marker, content, children) = match item {
+                    Item::Heading { content, .. } => ("  ".into(), content, None),
+                    Item::HeadingEntry {
+                        expanded: true,
+                        children,
+                        content,
+                        ..
+                    } => (
+                        Span::from(format!("{} ", symbols.outline_expanded)).fg(muted),
+                        content,
+                        Some(children),
+                    ),
+                    Item::HeadingEntry {
+                        expanded: false,
+                        content,
+                        ..
+                    } => (
+                        Span::from(format!("{} ", symbols.outline_collapsed)).fg(muted),
+                        content,
+                        None,
+                    ),
+                };
+
+                let line = if Some(item.get_range()) == current {
+                    Line::from(vec![
                         indentation.clone(),
-                        expanded_marker.clone(),
-                        Span::raw(content).fg(text),
-                    )];
-                    items.extend(children.iter().flat_map(to_list_items_inner(
+                        Span::from(format!("{} ", symbols.outline_current)).fg(theme.accent),
+                        Span::raw(content).fg(theme.accent).bold(),
+                    ])
+                } else {
+                    Line::from(vec![
+                        indentation.clone(),
+                        marker,
+                        Span::raw(content).fg(theme.text),
+                    ])
+                };
+
+                [ListItem::new(line)]
+                    .into_iter()
+                    .chain(children.into_iter().flatten().flat_map(to_list_items_inner(
                         depth + 1,
                         symbols,
                         theme,
-                    )));
-                    items
-                }
-                Item::HeadingEntry {
-                    expanded: false,
-                    content,
-                    ..
-                } => vec![list_item(
-                    indentation.clone(),
-                    collapsed_marker.clone(),
-                    Span::raw(content).fg(text),
-                )],
+                        current,
+                    )))
+                    .collect()
             }
         }
 
         self.iter()
-            .flat_map(to_list_items_inner(0, symbols, *theme))
+            .flat_map(to_list_items_inner(0, symbols, *theme, current))
             .collect()
     }
 }
@@ -202,10 +230,23 @@ impl StatefulWidget for Outline {
             block = block.border_type(line);
         }
 
+        let section = state.current_section();
+        let current = section.as_ref().map(|section| &section.range);
+
+        if let Some(section) = section.as_ref().filter(|_| state.is_open()) {
+            block = block.title_bottom(
+                Line::from(format!(" {}/{} ", section.position, section.total)).right_aligned(),
+            );
+        }
+
         let items = if state.is_open() {
-            state.items.to_list_items(&state.symbols, &state.theme)
+            state
+                .items
+                .to_list_items(&state.symbols, &state.theme, current)
         } else {
-            state.items.to_collapsed_items(&state.symbols, &state.theme)
+            state
+                .items
+                .to_collapsed_items(&state.symbols, &state.theme, current)
         };
 
         List::new(items)

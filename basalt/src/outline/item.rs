@@ -56,6 +56,23 @@ impl Flatten for Vec<Item> {
     }
 }
 
+pub trait Ranges {
+    fn ranges(&self) -> Vec<Range<usize>>;
+}
+
+impl Ranges for [Item] {
+    fn ranges(&self) -> Vec<Range<usize>> {
+        self.iter()
+            .flat_map(|item| match item {
+                Item::Heading { range, .. } => vec![range.clone()],
+                Item::HeadingEntry {
+                    range, children, ..
+                } => [vec![range.clone()], children.ranges()].concat(),
+            })
+            .collect()
+    }
+}
+
 pub trait FindItem {
     fn find_item(&self, index: usize) -> Option<(usize, Item)>;
 }

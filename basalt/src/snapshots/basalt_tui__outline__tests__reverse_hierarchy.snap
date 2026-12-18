@@ -3,7 +3,7 @@ source: basalt/src/outline.rs
 expression: terminal.backend()
 ---
 "╭───────────────── ▶ Outline ╮"
-"│   Level 6                  │"
+"│ ● Level 6                  │"
 "│   Level 5                  │"
 "│   Level 4                  │"
 "│   Level 3                  │"
@@ -11,4 +11,4 @@ expression: terminal.backend()
 "│   Level 1                  │"
 "│                            │"
 "│                            │"
-"╰────────────────────────────╯"
+"╰─────────────────────── 1/6 ╯"

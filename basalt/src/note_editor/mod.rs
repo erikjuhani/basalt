@@ -115,9 +115,10 @@ fn content_update<'a>(state: &NoteEditorState) -> AppMessage<'a> {
 }
 
 fn select_at_cursor<'a>(state: &NoteEditorState) -> Option<AppMessage<'a>> {
-    Some(AppMessage::Outline(outline::Message::SelectAt(
-        state.current_block_idx(),
-    )))
+    Some(AppMessage::Batch(vec![
+        AppMessage::Outline(outline::Message::SelectAt(state.current_block_idx())),
+        AppMessage::Outline(outline::Message::SetTopBlock(state.top_block_idx())),
+    ]))
 }
 
 fn save<'a>(state: &mut NoteEditorState) -> Option<AppMessage<'a>> {
@@ -820,7 +821,7 @@ mod tests {
     use ratatui::layout::Size;
 
     use super::*;
-    use crate::{config::Symbols, note_editor::state::EditMode};
+    use crate::{config::Symbols, note_editor::state::EditMode, outline::OutlineState};
 
     fn vim_edit_state(content: &str) -> NoteEditorState<'static> {
         let mut state =
@@ -840,6 +841,35 @@ mod tests {
 
     fn followed(state: &mut NoteEditorState) -> Option<AppMessage<'static>> {
         update(Message::FollowLink, Size::new(80, 10), state)
+    }
+
+    #[test]
+    fn test_scrolling_moves_the_outline_marker_to_the_section_at_the_top() {
+        let paragraphs = "text\n\n".repeat(12);
+        let mut state = read_state(&format!("# First\n\n{paragraphs}# Second\n\n{paragraphs}"));
+        let mut outline = OutlineState::new(&state.ast_nodes, 0, true, &Symbols::unicode());
+
+        let mut scroll_and_track = |state: &mut NoteEditorState| {
+            let Some(AppMessage::Batch(messages)) = update(
+                Message::ScrollDown(ScrollAmount::HalfPage),
+                Size::new(80, 10),
+                state,
+            ) else {
+                panic!("scrolling sends no outline messages");
+            };
+            messages.iter().for_each(|message| {
+                if let AppMessage::Outline(message) = message {
+                    outline::update(message, &mut outline);
+                }
+            });
+            outline.current_section().map(|section| section.position)
+        };
+
+        let positions: Vec<_> = (0..8).map(|_| scroll_and_track(&mut state)).collect();
+
+        assert_eq!(positions.first(), Some(&Some(1)));
+        assert_eq!(positions.last(), Some(&Some(2)));
+        assert!(positions.is_sorted());
     }
 
     #[test]

@@ -3,7 +3,7 @@ source: basalt/src/outline.rs
 expression: terminal.backend()
 ---
 "╭───────────────── ▶ Outline ╮"
-"│ ▾ Chapter 1                │"
+"│ ● Chapter 1                │"
 "│ │ ▾ Section 1.1            │"
 "│ │ │   Subsection 1.1.1     │"
 "│                            │"
@@ -11,4 +11,4 @@ expression: terminal.backend()
 "│                            │"
 "│                            │"
 "│                            │"
-"╰────────────────────────────╯"
+"╰─────────────────────── 1/3 ╯"

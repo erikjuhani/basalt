@@ -649,12 +649,16 @@ fn rebuild_outline(state: &mut AppState, config: &Config) {
     let is_open = state.outline.is_open();
     let was_active = state.outline.active;
     state.outline = match state.tabs.active_editor() {
-        Some(editor) => OutlineState::new(
-            &editor.ast_nodes,
-            editor.current_block_idx(),
-            is_open,
-            &config.symbols,
-        ),
+        Some(editor) => {
+            let mut outline = OutlineState::new(
+                &editor.ast_nodes,
+                editor.current_block_idx(),
+                is_open,
+                &config.symbols,
+            );
+            outline.set_top_block(editor.top_block_idx());
+            outline
+        }
         None => OutlineState::new(&[], 0, is_open, &config.symbols),
     };
     state.outline.set_active(was_active);

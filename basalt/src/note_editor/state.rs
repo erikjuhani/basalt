@@ -617,6 +617,12 @@ impl<'a> NoteEditorState<'a> {
         self.virtual_document.line_to_block_idx(current_line)
     }
 
+    pub fn top_block_idx(&self) -> usize {
+        let top_line =
+            usize::from(self.viewport.top()).saturating_sub(self.virtual_document.meta().len());
+        self.virtual_document.line_to_block_idx(top_line)
+    }
+
     pub fn set_view(&mut self, view: View) {
         let block_idx = self.current_block_idx();
 
