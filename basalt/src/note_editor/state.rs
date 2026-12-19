@@ -488,6 +488,12 @@ impl<'a> NoteEditorState<'a> {
         }
     }
 
+    fn edit_block_at(&mut self, offset: usize) {
+        self.commit_text_buffer();
+        self.text_buffer = None;
+        self.enter_insert(self.block_index_for_offset(offset).unwrap_or_default());
+    }
+
     pub fn exit_insert(&mut self) {
         if matches!(self.view, View::Read) {
             return;
@@ -1171,12 +1177,10 @@ impl<'a> NoteEditorState<'a> {
     pub fn jump_to_offset(&mut self, offset: usize) {
         let offset = cursor::snap_to_char_boundary(&self.live_content(), offset);
 
-        if matches!(self.view, View::Edit(..)) {
-            if let Some(block) = self.block_index_for_offset(offset) {
-                if self.editing_block != Some(block) {
-                    self.enter_insert(block);
-                }
-            }
+        if matches!(self.view, View::Edit(..))
+            && self.block_index_for_offset(offset) != self.editing_block
+        {
+            self.edit_block_at(offset);
         }
 
         self.cursor.update(
@@ -1333,7 +1337,7 @@ impl<'a> NoteEditorState<'a> {
             }
         });
 
-        self.enter_insert(target_block_idx);
+        self.edit_block_at(target_offset.unwrap_or_else(|| self.cursor.source_offset()));
 
         self.relayout(
             self.viewport.area().as_size(),
@@ -2384,6 +2388,21 @@ mod tests {
         state.toggle_selection(SelectionMode::Char);
         assert!(!state.is_selecting());
         assert_eq!(state.selection_range(), None);
+    }
+
+    #[test]
+    fn test_moving_after_typing_across_renumbered_blocks() {
+        let mut state = edit_state("# H\ntext\n> quote\n");
+
+        state.insert_char('k');
+        state.cursor_down(1);
+        state.insert_char('k');
+        state.cursor_down(1);
+        state.cursor_down(1);
+        state.cursor_right(1);
+
+        state.commit_text_buffer();
+        assert_eq!(state.content, "k# H\nktext\n> quote\n");
     }
 
     fn read_view_line_starts(content: &str) -> Vec<usize> {
