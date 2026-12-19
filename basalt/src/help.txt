@@ -17,10 +17,8 @@
 DISCLAIMER
 
   Basalt is in its early stages, with a very limited set of features, and is
-  therefore susceptible to changes. The experimental editor feature is disabled
-  by default but can be enabled in the configuration file. When enabled, it
-  provides a custom-built editor with limited capabilities for basic note
-  modification.
+  therefore susceptible to changes. The built-in editor is custom-built and
+  has limited capabilities for basic note modification.
 
   Quitting the application may feel a bit abrupt, as the application exits
   immediately after pressing ‹q›, unless an open note has unsaved changes. In
@@ -129,7 +127,7 @@ INTERFACE
   NOTE EDITOR PANE
 
     Read and navigate through your selected note. The note editor supports
-    multiple modes when experimental editor is enabled.
+    multiple modes.
 
     VIEW MODE (Default)
 
@@ -157,13 +155,13 @@ INTERFACE
         ‹Ctrl+U›    Scroll up half a page
         ‹Ctrl+D›    Scroll down half a page
 
-        EXPERIMENTAL EDITOR (when enabled):
+        EDITOR:
         ‹i›         Enter edit mode
         ‹Shift+R›   Enter read mode
         ‹Ctrl+X›    Save note
         ‹Esc›       Exit current mode
 
-    EDIT MODE (Experimental)
+    EDIT MODE
 
       Edit mode allows you to make changes to your note. The editor is built
       from scratch with limited capabilities. Single block editing is supported
@@ -259,10 +257,6 @@ CONFIGURATION
   'pane' and becomes active when that pane has focus. The global section
   applies to all panes and is evaluated first.
 
-  The experimental editor feature is disabled by default. To enable editor
-  functionality, set `experimental = true` in the `[note_editor]` table of
-  your configuration file.
-
   Available commands are organized by pane:
 
   GLOBAL COMMANDS:
@@ -289,11 +283,11 @@ CONFIGURATION
     note_editor_scroll_down_half_page, note_editor_toggle_explorer,
     note_editor_switch_pane
 
-  EXPERIMENTAL EDITOR COMMANDS:
-    note_editor_experimental_set_edit_mode, note_editor_experimental_set_read_mode,
-    note_editor_experimental_save, note_editor_experimental_exit_mode,
-    note_editor_experimental_cursor_word_forward,
-    note_editor_experimental_cursor_word_backward,
+  EDITOR COMMANDS:
+    note_editor_set_edit_view, note_editor_set_read_view,
+    note_editor_toggle_view, note_editor_save, note_editor_exit,
+    note_editor_cursor_left, note_editor_cursor_right,
+    note_editor_cursor_word_forward, note_editor_cursor_word_backward,
     note_editor_insert_mode, note_editor_visual_mode,
     note_editor_visual_line_mode, note_editor_yank
 
@@ -327,7 +321,7 @@ FEATURES
   • Create new notes and folders from the explorer
   • Rename notes and directories from the explorer
   • Input modal with text editing for interactive operations
-  • Experimental editor mode for note modification (when enabled)
+  • Built-in editor for note modification
   • Multiple editor modes: View mode for reading, Edit mode for changes
   • Basic text editing capabilities in Edit mode (custom implementation)
   • Single block editing with character insertion and deletion
@@ -341,5 +335,4 @@ KNOWN LIMITATIONS
   • Markdown tables are not rendered properly
   • There is no syntax highlighting for code blocks
   • Markdown inline text styles are not rendered
-  • Experimental editor is disabled by default and requires configuration
   • Edit mode key mappings cannot be customized
