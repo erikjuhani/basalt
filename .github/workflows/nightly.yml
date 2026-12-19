@@ -15,6 +15,7 @@ jobs:
   check:
     name: Check for changes
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       changed: ${{ steps.check.outputs.changed }}
     steps:
@@ -49,6 +50,7 @@ jobs:
       contents: write # Needed to move the nightly tag and update the prerelease
 
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

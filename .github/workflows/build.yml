@@ -55,6 +55,7 @@ jobs:
             target: aarch64-apple-darwin
 
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     env:
       MATRIX_OS: ${{ matrix.os }}
       MATRIX_TARGET: ${{ matrix.target }}
