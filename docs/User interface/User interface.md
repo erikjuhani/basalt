@@ -99,4 +99,4 @@ The overlay can also be opened on startup with the `--debug` flag, and the initi
 
 ## Status bar
 
-The status bar runs along the bottom of the screen and displays contextual information: the active pane, word and character counts for the current note and the editing mode when using the [[Editor (experimental)|experimental editor]].
+The status bar runs along the bottom of the screen and displays contextual information: the active pane, word and character counts for the current note and the editing mode when using the [[Editor|built-in editor]].

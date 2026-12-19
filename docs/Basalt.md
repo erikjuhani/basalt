@@ -14,7 +14,7 @@ The demo above shows these features in order:
 4. Jump to a heading with the [[Outline]].
 5. [[Search]] the text of every note in the vault.
 6. Edit with [[Configuration|vim motions, operators and text objects]].
-7. Insert a wiki-link with [[Editor (experimental)|link completion]], then follow it with `gx`.
+7. Insert a wiki-link with [[Editor|link completion]], then follow it with `gx`.
 8. Select lines and yank them to the clipboard.
 9. Preview [[Themes]] live with `Space` then `t`.
 10. Open the help with `?`.
@@ -23,7 +23,7 @@ The demo above shows these features in order:
 
 [[Basalt]] lets you browse vaults, read notes and edit markdown without leaving the terminal. When you leave the terminal to use a different app, your flow breaks, especially when writing. [[Basalt]] fills that gap by giving you quick access to your notes and vaults with a single command.
 
-[[Basalt]] is not a replacement for Obsidian. It is a minimalist terminal companion with readable markdown rendering and familiar keybindings. The built-in editor is experimental and has limited capabilities; see [[Editor (experimental)]] for details.
+[[Basalt]] is not a replacement for Obsidian. It is a minimalist terminal companion with readable markdown rendering and familiar keybindings. The built-in editor has limited capabilities; see [[Editor]] for details.
 
 ## Getting started
 

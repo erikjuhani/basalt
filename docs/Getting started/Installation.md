@@ -100,4 +100,4 @@ Press `?` to open the help modal. It shows the available key mappings for the cu
 
 Press `q` to exit.
 
-For more on the interface, see [[User interface]]. To edit notes rather than just read them, see [[Editor (experimental)]].
+For more on the interface, see [[User interface]]. To edit notes rather than just read them, see [[Editor]].

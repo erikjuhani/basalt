@@ -189,7 +189,6 @@ pub struct NoteEditorState<'a> {
     insert_mode: bool,
     vim_mode: bool,
     line_numbers: LineNumbers,
-    editor_enabled: bool,
     modified: bool,
     autosaved_buffer: Option<String>,
     viewport: Viewport,
@@ -231,7 +230,6 @@ impl<'a> NoteEditorState<'a> {
             insert_mode: false,
             vim_mode: false,
             line_numbers: LineNumbers::default(),
-            editor_enabled: false,
             modified: false,
             autosaved_buffer: None,
             selection: None,
@@ -396,14 +394,6 @@ impl<'a> NoteEditorState<'a> {
             LineNumbers::Both => 2 * digits + 2,
             _ => digits + 1,
         }
-    }
-
-    pub fn editor_enabled(&self) -> bool {
-        self.editor_enabled
-    }
-
-    pub fn set_editor_enabled(&mut self, enabled: bool) {
-        self.editor_enabled = enabled;
     }
 
     pub fn set_wrap(&mut self, wrap: bool) {
@@ -1422,7 +1412,6 @@ mod tests {
 
     fn insert_editor(path: &Path, content: &str) -> NoteEditorState<'static> {
         let mut state = NoteEditorState::new(content, "note", path, &Symbols::unicode());
-        state.set_editor_enabled(true);
         state.resize_viewport(Size::new(40, 10));
         state.set_view(View::Edit(EditMode::Source));
         state.set_insert_mode(true);

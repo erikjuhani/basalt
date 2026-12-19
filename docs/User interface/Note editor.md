@@ -39,4 +39,4 @@ In read view, `]` and `[` move the cursor from link to link and highlight the se
 
 Following a wiki-link opens the note it names and creates that note when it does not exist. Following a plain URL opens your browser.
 
-For text editing capabilities, see [[Editor (experimental)]].
+For text editing capabilities, see [[Editor]].

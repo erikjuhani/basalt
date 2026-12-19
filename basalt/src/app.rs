@@ -440,7 +440,6 @@ fn cursor_style(state: &AppState) -> SetCursorStyle {
 struct EditorSettings {
     vim_mode: bool,
     line_numbers: LineNumbers,
-    experimental_editor: bool,
     wrap: bool,
     default_note_editor_mode: NoteEditorMode,
 }
@@ -450,7 +449,6 @@ impl From<&Config<'_>> for EditorSettings {
         Self {
             vim_mode: config.vim_mode,
             line_numbers: config.line_numbers,
-            experimental_editor: config.experimental_editor,
             wrap: config.wrap,
             default_note_editor_mode: config.default_note_editor_mode,
         }
@@ -467,16 +465,10 @@ fn build_note_editor<'a>(
     let mut editor = NoteEditorState::new(content, name, path, symbols);
     editor.set_vim_mode(settings.vim_mode);
     editor.set_line_numbers(settings.line_numbers);
-    editor.set_editor_enabled(settings.experimental_editor);
     editor.set_wrap(settings.wrap);
-    // Edit needs the experimental editor; fall back to Read when it is off so
-    // the note stays navigable.
-    let start_in_edit =
-        settings.experimental_editor && settings.default_note_editor_mode == NoteEditorMode::Edit;
-    editor.set_view(if start_in_edit {
-        View::Edit(EditMode::Source)
-    } else {
-        View::Read
+    editor.set_view(match settings.default_note_editor_mode {
+        NoteEditorMode::Edit => View::Edit(EditMode::Source),
+        NoteEditorMode::Read => View::Read,
     });
     editor
 }

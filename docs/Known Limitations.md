@@ -20,9 +20,9 @@ This page documents current limitations and features not yet implemented.
 - Copying notes or folders is not supported
 - Searching notes is not supported
 
-## Experimental editor
+## Editor
 
-The [[Editor (experimental)|experimental editor]] is disabled by default and requires [[Configuration|configuration]] to enable. It edits the whole note line by line. With [[Configuration|vim mode]] it supports undo/redo, clipboard, visual (line and block) selection, line and word deletion and jumps to the start and end of the line and document.
+The [[Editor|built-in editor]] edits the whole note line by line. With [[Configuration|vim mode]] it supports undo/redo, clipboard, visual (line and block) selection, line and word deletion and jumps to the start and end of the line and document.
 
 - Pasting images from the clipboard is not supported
 - Edit view key mappings are hardcoded and cannot be configured
