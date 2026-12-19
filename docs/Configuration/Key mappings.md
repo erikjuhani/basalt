@@ -168,28 +168,30 @@ soft-wrapped line counts once. `note_editor_cursor_screen_up` and
 `note_editor_follow_link` travels to the note a wiki-link names and creates
 that note when it does not exist. On a plain URL it opens your browser.
 
-### Experimental editor commands
+### Editor commands
 
-| Command                                          | Description                    |
-| ------------------------------------------------ | ------------------------------ |
-| `note_editor_experimental_set_edit_view`          | Switch to edit view            |
-| `note_editor_experimental_toggle_view`            | Toggle between edit and read   |
-| `note_editor_experimental_set_read_view`          | Switch to read view            |
-| `note_editor_experimental_save`                   | Save note changes              |
-| `note_editor_experimental_exit`                   | Cancel editing, switch to read |
-| `note_editor_experimental_cursor_left`            | Move cursor left               |
-| `note_editor_experimental_cursor_right`           | Move cursor right              |
-| `note_editor_experimental_cursor_word_forward`    | Move cursor forward by word    |
-| `note_editor_experimental_cursor_word_backward`   | Move cursor backward by word   |
-| `note_editor_insert_mode`                         | Enter insert mode              |
-| `note_editor_append`                              | Enter insert mode after the cursor |
-| `note_editor_visual_mode`                         | Start a charwise selection     |
-| `note_editor_visual_line_mode`                    | Start a linewise selection     |
+| Command                            | Description                        |
+| ---------------------------------- | ---------------------------------- |
+| `note_editor_set_edit_view`        | Switch to edit view                |
+| `note_editor_toggle_view`          | Toggle between edit and read       |
+| `note_editor_set_read_view`        | Switch to read view                |
+| `note_editor_save`                 | Save note changes                  |
+| `note_editor_exit`                 | Cancel editing, switch to read     |
+| `note_editor_cursor_left`          | Move cursor left                   |
+| `note_editor_cursor_right`         | Move cursor right                  |
+| `note_editor_cursor_word_forward`  | Move cursor forward by word        |
+| `note_editor_cursor_word_backward` | Move cursor backward by word       |
+| `note_editor_insert_mode`          | Enter insert mode                  |
+| `note_editor_append`               | Enter insert mode after the cursor |
+| `note_editor_visual_mode`          | Start a charwise selection         |
+| `note_editor_visual_line_mode`     | Start a linewise selection         |
 
-`note_editor_experimental_set_edit_mode`, `note_editor_experimental_set_read_mode`
-and `note_editor_experimental_exit_mode` are deprecated aliases of the `_view` and
-`_exit` commands above. They still work but will be removed in the next major
-version.
+The commands from `note_editor_set_edit_view` to
+`note_editor_cursor_word_backward` had a `note_editor_experimental_` prefix, for
+example `note_editor_experimental_save`. These old names are deprecated aliases.
+So are `note_editor_experimental_set_edit_mode`,
+`note_editor_experimental_set_read_mode` and `note_editor_experimental_exit_mode`.
+They still work but will be removed in the next major version.
 
 ### Vim mode motions
 

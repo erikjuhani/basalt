@@ -1,13 +1,4 @@
-> [!WARNING]
->
-> The editor is _experimental_ and _subject to change_. It is built from scratch with limited capabilities. More features will be added incrementally.
-
-[[Basalt]] opens notes read-only by default. Enable the built-in editor in your [[Configuration]] file:
-
-```toml
-[note_editor]
-experimental = true
-```
+[[Basalt]] has a built-in editor. It is built from scratch and has limited capabilities. Notes open in read view by default. To open them in edit view, set `default_mode = "edit"` in your [[Configuration]] file.
 
 ![[note-editor.avif]]
 

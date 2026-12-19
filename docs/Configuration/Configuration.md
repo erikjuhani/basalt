@@ -47,7 +47,6 @@ See [[Key mappings]] for the binding syntax.
 
 The `[note_editor]` table holds the editor settings and its key bindings:
 
-- `experimental`: enables the experimental editor. It is off by default.
 - `vim_mode`: enables the vim keybinding preset (see [Vim mode](#vim-mode)).
 - `default_mode`: the view a note opens in, `read` (default) or `edit`.
 - `autosave`: writes changes to disk without the save command, off (`false`) by default. When on, a note is saved once no key has been pressed in the editor for `autosave_delay_ms`, when you leave the edit view, switch or close the tab, open another note or move focus to another pane, and on quit.
@@ -55,11 +54,8 @@ The `[note_editor]` table holds the editor settings and its key bindings:
 
 ```toml
 [note_editor]
-experimental = true
 default_mode = "edit"
 ```
-
-`default_mode = "edit"` needs the experimental editor. When `experimental = false`, the note opens in READ view even if you set `edit`.
 
 ## Tabs
 
@@ -270,11 +266,8 @@ key_bindings = [
 ]
 
 [note_editor]
-# The editor is experimental
-experimental = false
 vim_mode = false
-# The view a note opens in: "read" or "edit". "edit" needs the experimental
-# editor; without it the note opens in "read".
+# The view a note opens in: "read" or "edit".
 default_mode = "read"
 # Writes changes to disk without the save command. When on, a note is saved
 # once no key has been pressed in the editor for autosave_delay_ms, when
@@ -301,20 +294,19 @@ key_bindings = [
  { key = "enter", command = "note_editor_follow_link" },
  { key = "gd", command = "note_editor_follow_link" },
 
- # Experimental editor 
- { key = "i", command = "note_editor_experimental_set_edit_view" },
- { key = "ctrl+e", command = "note_editor_experimental_toggle_view" },
- { key = "shift+r", command = "note_editor_experimental_set_read_view" },
- { key = "ctrl+x", command = "note_editor_experimental_save" },
- { key = "esc", command = "note_editor_experimental_exit" },
- { key = "h", command = "note_editor_experimental_cursor_left" },
- { key = "l", command = "note_editor_experimental_cursor_right" },
- { key = "left", command = "note_editor_experimental_cursor_left" },
- { key = "right", command = "note_editor_experimental_cursor_right" },
+ { key = "i", command = "note_editor_set_edit_view" },
+ { key = "ctrl+e", command = "note_editor_toggle_view" },
+ { key = "shift+r", command = "note_editor_set_read_view" },
+ { key = "ctrl+x", command = "note_editor_save" },
+ { key = "esc", command = "note_editor_exit" },
+ { key = "h", command = "note_editor_cursor_left" },
+ { key = "l", command = "note_editor_cursor_right" },
+ { key = "left", command = "note_editor_cursor_left" },
+ { key = "right", command = "note_editor_cursor_right" },
  # 'f' translates to arrow key right
- { key = "alt+f", command = "note_editor_experimental_cursor_word_forward" },
+ { key = "alt+f", command = "note_editor_cursor_word_forward" },
  # 'b' translates to arrow key left
- { key = "alt+b", command = "note_editor_experimental_cursor_word_backward" },
+ { key = "alt+b", command = "note_editor_cursor_word_backward" },
 ]
 
 [input_modal]

@@ -144,7 +144,7 @@ While [[Basalt]] parses bold, italic and strikethrough syntax, these styles are 
 
 ## Editing notes
 
-By default, [[Basalt]] opens notes in read-only mode. To edit notes, you can either configure an external editor or enable the built-in [[Editor (experimental)|experimental editor]].
+By default, [[Basalt]] opens notes in read view. To edit notes, use the [[Editor|built-in editor]] or configure an external editor.
 
 ### External editor
 
@@ -157,13 +157,6 @@ key_bindings = [
 ]
 ```
 
-### Experimental editor
+### Built-in editor
 
-Enable the built-in experimental editor in your configuration:
-
-```toml
-[note_editor]
-experimental = true
-```
-
-See [[Editor (experimental)]] for details on the built-in editing capabilities and its [[Known Limitations|limitations]].
+Press `i` in read view to switch to edit view. See [[Editor]] for details on the built-in editing capabilities and its [[Known Limitations|limitations]].

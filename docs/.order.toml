@@ -21,7 +21,7 @@
 "User interface/Explorer"               = 2
 "User interface/Note editor"            = 3
 "User interface/Outline"                = 4
-"User interface/Editor (experimental)"  = 5
+"User interface/Editor"                 = 5
 
 "Configuration/Configuration"           = 1
 "Configuration/Key mappings"            = 2
