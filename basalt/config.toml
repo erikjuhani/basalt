@@ -249,11 +249,8 @@ key_bindings = [
 sync = "read"
 
 [note_editor]
-# The editor is experimental
-experimental = false
 vim_mode = false
-# The view a note opens in: "read" or "edit". "edit" needs the experimental
-# editor; without it the note opens in "read".
+# The view a note opens in: "read" or "edit".
 default_mode = "read"
 # Writes changes to disk without the save command. When on, a note is saved
 # once no key has been pressed in the editor for autosave_delay_ms, when

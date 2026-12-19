@@ -756,10 +756,10 @@ pub fn update<'a>(
             message => return shared_message(state, message),
         },
         View::Read => match message {
-            Message::ToggleView | Message::ReadView | Message::Exit if state.editor_enabled() => {
+            Message::ToggleView | Message::ReadView | Message::Exit => {
                 state.set_view(View::Edit(EditMode::Source))
             }
-            Message::EditView | Message::InsertMode if state.editor_enabled() => {
+            Message::EditView | Message::InsertMode => {
                 state.set_view(View::Edit(EditMode::Source));
                 state.set_insert_mode(true);
             }
@@ -1309,7 +1309,6 @@ mod tests {
                 &Symbols::unicode(),
             );
             state.set_vim_mode(true);
-            state.set_editor_enabled(true);
             state.resize_viewport(size);
             assert!(matches!(state.view, View::Read));
 

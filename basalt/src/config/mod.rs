@@ -94,8 +94,7 @@ pub enum LineNumbers {
     Off,
 }
 
-/// The view a note opens in. Honored only when [`Config::experimental_editor`]
-/// is set, since Edit needs the editor enabled.
+/// The view a note opens in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum NoteEditorMode {
@@ -145,7 +144,6 @@ impl TryFrom<f32> for ImageMaxHeight {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config<'a> {
-    pub experimental_editor: bool,
     pub tabs_sync: TabsSync,
     pub vim_mode: bool,
     pub wrap: bool,
@@ -208,7 +206,6 @@ impl Config<'_> {
         Self {
             symbols: value.symbols.into(),
             theme: theme::theme_by_name(value.theme.as_deref().unwrap_or("default")),
-            experimental_editor: value.note_editor.experimental,
             tabs_sync: value.tabs.sync,
             vim_mode: value.note_editor.vim_mode,
             default_note_editor_mode: value.note_editor.default_mode,
@@ -240,7 +237,6 @@ impl Config<'_> {
     pub(crate) fn merge(&mut self, config: Self) -> Self {
         self.symbols = config.symbols;
         self.theme = config.theme;
-        self.experimental_editor = config.experimental_editor;
         self.tabs_sync = config.tabs_sync;
         self.vim_mode = config.vim_mode;
         self.wrap = config.wrap;
@@ -329,8 +325,6 @@ struct TomlConfigSection {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct TomlNoteEditor {
     #[serde(default)]
-    experimental: bool,
-    #[serde(default)]
     vim_mode: bool,
     #[serde(default)]
     default_mode: NoteEditorMode,
@@ -351,7 +345,6 @@ fn default_autosave_delay_ms() -> u64 {
 impl Default for TomlNoteEditor {
     fn default() -> Self {
         Self {
-            experimental: false,
             vim_mode: false,
             default_mode: NoteEditorMode::default(),
             autosave: false,

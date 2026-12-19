@@ -1224,7 +1224,6 @@ mod tests {
             &Symbols::unicode(),
         );
         state.set_vim_mode(true);
-        state.set_editor_enabled(true);
         state.resize_viewport(Size::new(40, 10));
         state.set_view(View::Edit(EditMode::Source));
 
@@ -1291,7 +1290,6 @@ mod tests {
             ..Theme::default()
         };
         state.set_theme(&theme);
-        state.set_editor_enabled(true);
         state.resize_viewport(Size::new(30, 12));
         state.set_view(View::Edit(EditMode::Source));
 
@@ -1678,7 +1676,6 @@ mod tests {
             ..Theme::default()
         };
         state.set_theme(&theme);
-        state.set_editor_enabled(true);
         state.resize_viewport(Size::new(30, 8));
         state.set_view(View::Edit(EditMode::Source));
 
@@ -1734,7 +1731,6 @@ mod tests {
     fn edit_state(content: &str) -> NoteEditorState<'static> {
         let mut state =
             NoteEditorState::new(content, "test", Path::new("test.md"), &Symbols::unicode());
-        state.set_editor_enabled(true);
         state.set_view(View::Edit(EditMode::Source));
         state
     }
