@@ -98,15 +98,15 @@ pub(crate) enum Command {
     TabPrevious,
     TabClose,
 
-    NoteEditorExperimentalCursorWordForward,
-    NoteEditorExperimentalCursorWordBackward,
-    NoteEditorExperimentalToggleView,
-    NoteEditorExperimentalSetEditView,
-    NoteEditorExperimentalSetReadView,
-    NoteEditorExperimentalSave,
-    NoteEditorExperimentalExit,
-    NoteEditorExperimentalCursorLeft,
-    NoteEditorExperimentalCursorRight,
+    NoteEditorCursorWordForward,
+    NoteEditorCursorWordBackward,
+    NoteEditorToggleView,
+    NoteEditorSetEditView,
+    NoteEditorSetReadView,
+    NoteEditorSave,
+    NoteEditorExit,
+    NoteEditorCursorLeft,
+    NoteEditorCursorRight,
     NoteEditorInsertMode,
     NoteEditorAppend,
     NoteEditorReplaceChar,
@@ -252,23 +252,15 @@ fn str_to_command(s: &str) -> Option<Command> {
         "tab_previous" => Some(Command::TabPrevious),
         "tab_close" => Some(Command::TabClose),
 
-        "note_editor_experimental_cursor_word_forward" => {
-            Some(Command::NoteEditorExperimentalCursorWordForward)
-        }
-        "note_editor_experimental_cursor_word_backward" => {
-            Some(Command::NoteEditorExperimentalCursorWordBackward)
-        }
-        "note_editor_experimental_set_edit_view" => {
-            Some(Command::NoteEditorExperimentalSetEditView)
-        }
-        "note_editor_experimental_toggle_view" => Some(Command::NoteEditorExperimentalToggleView),
-        "note_editor_experimental_set_read_view" => {
-            Some(Command::NoteEditorExperimentalSetReadView)
-        }
-        "note_editor_experimental_save" => Some(Command::NoteEditorExperimentalSave),
-        "note_editor_experimental_exit" => Some(Command::NoteEditorExperimentalExit),
-        "note_editor_experimental_cursor_left" => Some(Command::NoteEditorExperimentalCursorLeft),
-        "note_editor_experimental_cursor_right" => Some(Command::NoteEditorExperimentalCursorRight),
+        "note_editor_cursor_word_forward" => Some(Command::NoteEditorCursorWordForward),
+        "note_editor_cursor_word_backward" => Some(Command::NoteEditorCursorWordBackward),
+        "note_editor_set_edit_view" => Some(Command::NoteEditorSetEditView),
+        "note_editor_toggle_view" => Some(Command::NoteEditorToggleView),
+        "note_editor_set_read_view" => Some(Command::NoteEditorSetReadView),
+        "note_editor_save" => Some(Command::NoteEditorSave),
+        "note_editor_exit" => Some(Command::NoteEditorExit),
+        "note_editor_cursor_left" => Some(Command::NoteEditorCursorLeft),
+        "note_editor_cursor_right" => Some(Command::NoteEditorCursorRight),
         "note_editor_insert_mode" => Some(Command::NoteEditorInsertMode),
         "note_editor_append" => Some(Command::NoteEditorAppend),
         "note_editor_replace_char" => Some(Command::NoteEditorReplaceChar),
@@ -332,15 +324,33 @@ fn str_to_command(s: &str) -> Option<Command> {
 
         // TODO: Remove deprecations in the next major version
         // Deprecated
-        "note_editor_experimental_set_edit_mode" => {
-            Some(Command::NoteEditorExperimentalSetEditView)
+        "note_editor_experimental_set_edit_mode" | "note_editor_experimental_set_edit_view" => {
+            Some(Command::NoteEditorSetEditView)
         }
         // Deprecated
-        "note_editor_experimental_set_read_mode" => {
-            Some(Command::NoteEditorExperimentalSetReadView)
+        "note_editor_experimental_set_read_mode" | "note_editor_experimental_set_read_view" => {
+            Some(Command::NoteEditorSetReadView)
         }
         // Deprecated
-        "note_editor_experimental_exit_mode" => Some(Command::NoteEditorExperimentalExit),
+        "note_editor_experimental_exit_mode" | "note_editor_experimental_exit" => {
+            Some(Command::NoteEditorExit)
+        }
+        // Deprecated
+        "note_editor_experimental_toggle_view" => Some(Command::NoteEditorToggleView),
+        // Deprecated
+        "note_editor_experimental_save" => Some(Command::NoteEditorSave),
+        // Deprecated
+        "note_editor_experimental_cursor_left" => Some(Command::NoteEditorCursorLeft),
+        // Deprecated
+        "note_editor_experimental_cursor_right" => Some(Command::NoteEditorCursorRight),
+        // Deprecated
+        "note_editor_experimental_cursor_word_forward" => {
+            Some(Command::NoteEditorCursorWordForward)
+        }
+        // Deprecated
+        "note_editor_experimental_cursor_word_backward" => {
+            Some(Command::NoteEditorCursorWordBackward)
+        }
         _ => None,
     }
 }
@@ -485,29 +495,19 @@ impl From<Command> for Message<'_> {
             Command::NoteEditorToggleOutline => {
                 Message::NoteEditor(note_editor::Message::ToggleOutline)
             }
-
-            // Experimental
-            Command::NoteEditorExperimentalToggleView => {
-                Message::NoteEditor(note_editor::Message::ToggleView)
-            }
-            Command::NoteEditorExperimentalSetEditView => {
-                Message::NoteEditor(note_editor::Message::EditView)
-            }
-            Command::NoteEditorExperimentalSetReadView => {
-                Message::NoteEditor(note_editor::Message::ReadView)
-            }
-            Command::NoteEditorExperimentalSave => Message::NoteEditor(note_editor::Message::Save),
-            Command::NoteEditorExperimentalExit => Message::NoteEditor(note_editor::Message::Exit),
-            Command::NoteEditorExperimentalCursorWordForward => {
+            Command::NoteEditorToggleView => Message::NoteEditor(note_editor::Message::ToggleView),
+            Command::NoteEditorSetEditView => Message::NoteEditor(note_editor::Message::EditView),
+            Command::NoteEditorSetReadView => Message::NoteEditor(note_editor::Message::ReadView),
+            Command::NoteEditorSave => Message::NoteEditor(note_editor::Message::Save),
+            Command::NoteEditorExit => Message::NoteEditor(note_editor::Message::Exit),
+            Command::NoteEditorCursorWordForward => {
                 Message::NoteEditor(note_editor::Message::CursorWordForward)
             }
-            Command::NoteEditorExperimentalCursorWordBackward => {
+            Command::NoteEditorCursorWordBackward => {
                 Message::NoteEditor(note_editor::Message::CursorWordBackward)
             }
-            Command::NoteEditorExperimentalCursorLeft => {
-                Message::NoteEditor(note_editor::Message::CursorLeft)
-            }
-            Command::NoteEditorExperimentalCursorRight => {
+            Command::NoteEditorCursorLeft => Message::NoteEditor(note_editor::Message::CursorLeft),
+            Command::NoteEditorCursorRight => {
                 Message::NoteEditor(note_editor::Message::CursorRight)
             }
             Command::NoteEditorInsertMode => Message::NoteEditor(note_editor::Message::InsertMode),
@@ -891,5 +891,39 @@ mod opener_tests {
 
         assert_eq!(failures.drain(), ["boom"]);
         assert!(failures.drain().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn experimental_editor_commands_alias_the_editor_commands() {
+        [
+            ("set_edit_view", Command::NoteEditorSetEditView),
+            ("toggle_view", Command::NoteEditorToggleView),
+            ("set_read_view", Command::NoteEditorSetReadView),
+            ("save", Command::NoteEditorSave),
+            ("exit", Command::NoteEditorExit),
+            ("cursor_left", Command::NoteEditorCursorLeft),
+            ("cursor_right", Command::NoteEditorCursorRight),
+            ("cursor_word_forward", Command::NoteEditorCursorWordForward),
+            (
+                "cursor_word_backward",
+                Command::NoteEditorCursorWordBackward,
+            ),
+        ]
+        .into_iter()
+        .for_each(|(name, command)| {
+            assert_eq!(
+                str_to_command(&format!("note_editor_{name}")),
+                Some(command.clone())
+            );
+            assert_eq!(
+                str_to_command(&format!("note_editor_experimental_{name}")),
+                Some(command)
+            );
+        });
     }
 }
