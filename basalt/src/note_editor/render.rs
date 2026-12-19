@@ -493,9 +493,8 @@ fn code_line<'a>(
 }
 
 /// Content spans for one code line, one per token. The last span runs to the
-/// end of `line_range` so it owns the newline byte and the cursor can rest at
-/// the end of the line. `tokens` is `None` for plain code (no grammar matched
-/// the language).
+/// end of the line, before its newline. `tokens` is `None` for plain code (no
+/// grammar matched the language).
 fn code_spans<'a>(
     line: &str,
     line_range: &SourceRange<usize>,
@@ -514,7 +513,7 @@ fn code_spans<'a>(
         .enumerate()
         .map(|(index, token)| {
             let end = match index == last {
-                true => line_range.end,
+                true => line_range.start + line.len(),
                 false => line_range.start + token.range.end,
             };
             let style = token

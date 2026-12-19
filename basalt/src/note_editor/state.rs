@@ -20,7 +20,7 @@ use basalt_core::obsidian::LinkRename;
 use crate::{
     config::{ImageMaxHeight, LineNumbers, Symbols, Theme},
     image::ImageKey,
-    motion::{Direction, TextObjectKind},
+    motion::{self, Direction, TextObjectKind},
     note_editor::{
         ast::{self, ImageSource},
         cursor::{self, Cursor},
@@ -443,33 +443,34 @@ impl<'a> NoteEditorState<'a> {
     }
 
     fn block_source_range(&self, block_idx: usize) -> Option<Range<usize>> {
+        let content = self.live_content();
         let node = self.ast_nodes.get(block_idx)?;
-        let start = if block_idx == 0 {
-            0
-        } else {
-            node.source_range().start
+        let start = match block_idx {
+            0 => 0,
+            _ => motion::line_start(&content, node.source_range().start),
         };
         let end = self
             .ast_nodes
             .get(block_idx + 1)
-            .map(|next| next.source_range().start)
-            .unwrap_or(self.content.len())
+            .map_or(content.len(), |next| {
+                motion::line_start(&content, next.source_range().start)
+            })
             .max(node.source_range().end);
         Some(start..end)
     }
 
     fn block_index_for_offset(&self, offset: usize) -> Option<usize> {
+        let content = self.live_content();
         (!self.ast_nodes.is_empty()).then(|| {
             self.ast_nodes
                 .iter()
-                .rposition(|node| node.source_range().start <= offset)
+                .rposition(|node| motion::line_start(&content, node.source_range().start) <= offset)
                 .unwrap_or(0)
         })
     }
 
     pub fn enter_insert(&mut self, block_idx: usize) {
-        // Commit any pending edits from the previous block before switching.
-        self.commit_text_buffer();
+        self.close_text_buffer();
 
         self.editing_block = Some(block_idx);
         if let Some(source_range) = self.block_source_range(block_idx) {
@@ -488,13 +489,22 @@ impl<'a> NoteEditorState<'a> {
         }
     }
 
+    fn edit_block_at(&mut self, offset: usize) {
+        self.close_text_buffer();
+        self.enter_insert(self.block_index_for_offset(offset).unwrap_or_default());
+    }
+
+    fn close_text_buffer(&mut self) {
+        self.commit_text_buffer();
+        self.text_buffer = None;
+    }
+
     pub fn exit_insert(&mut self) {
         if matches!(self.view, View::Read) {
             return;
         }
 
-        self.commit_text_buffer();
-        self.text_buffer = None;
+        self.close_text_buffer();
         self.editing_block = None;
     }
 
@@ -1171,12 +1181,10 @@ impl<'a> NoteEditorState<'a> {
     pub fn jump_to_offset(&mut self, offset: usize) {
         let offset = cursor::snap_to_char_boundary(&self.live_content(), offset);
 
-        if matches!(self.view, View::Edit(..)) {
-            if let Some(block) = self.block_index_for_offset(offset) {
-                if self.editing_block != Some(block) {
-                    self.enter_insert(block);
-                }
-            }
+        if matches!(self.view, View::Edit(..))
+            && self.block_index_for_offset(offset) != self.editing_block
+        {
+            self.edit_block_at(offset);
         }
 
         self.cursor.update(
@@ -1333,7 +1341,7 @@ impl<'a> NoteEditorState<'a> {
             }
         });
 
-        self.enter_insert(target_block_idx);
+        self.edit_block_at(target_offset.unwrap_or_else(|| self.cursor.source_offset()));
 
         self.relayout(
             self.viewport.area().as_size(),
@@ -2384,6 +2392,53 @@ mod tests {
         state.toggle_selection(SelectionMode::Char);
         assert!(!state.is_selecting());
         assert_eq!(state.selection_range(), None);
+    }
+
+    #[test]
+    fn test_moving_after_typing_across_renumbered_blocks() {
+        let mut state = edit_state("# H\ntext\n> quote\n");
+
+        state.insert_char('k');
+        state.cursor_down(1);
+        state.insert_char('k');
+        state.cursor_down(1);
+        state.cursor_down(1);
+        state.cursor_right(1);
+
+        state.commit_text_buffer();
+        assert_eq!(state.content, "k# H\nktext\n> quote\n");
+    }
+
+    #[test]
+    fn test_deleting_after_typing_across_renumbered_blocks() {
+        let mut state = edit_state("# H\ntext\n> quote\n");
+
+        state.cursor_down(1);
+        state.delete_char();
+        state.cursor_down(1);
+        state.cursor_right(1);
+        state.delete_char();
+        state.insert_char('k');
+        state.delete_char();
+        state.cursor_up(1);
+        state.cursor_down(1);
+        state.cursor_down(1);
+        state.delete_char();
+
+        state.commit_text_buffer();
+        assert_eq!(state.content, "# Htext\n quote");
+    }
+
+    #[test]
+    fn test_moving_down_onto_a_short_code_line_stays_on_it() {
+        let mut state = edit_state("```\nlong line here\n```\n| a |\n|---|\n");
+
+        state.jump_to_offset(14);
+        state.cursor_down(1);
+        assert_eq!(state.cursor.source_offset(), 22);
+
+        state.cursor_left(1);
+        assert_eq!(state.cursor.source_offset(), 21);
     }
 
     fn read_view_line_starts(content: &str) -> Vec<usize> {
