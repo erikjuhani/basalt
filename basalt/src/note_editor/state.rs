@@ -2429,6 +2429,18 @@ mod tests {
         assert_eq!(state.content, "# Htext\n quote");
     }
 
+    #[test]
+    fn test_moving_down_onto_a_short_code_line_stays_on_it() {
+        let mut state = edit_state("```\nlong line here\n```\n| a |\n|---|\n");
+
+        state.jump_to_offset(14);
+        state.cursor_down(1);
+        assert_eq!(state.cursor.source_offset(), 22);
+
+        state.cursor_left(1);
+        assert_eq!(state.cursor.source_offset(), 21);
+    }
+
     fn read_view_line_starts(content: &str) -> Vec<usize> {
         let mut state =
             NoteEditorState::new(content, "test", Path::new("test.md"), &Symbols::unicode());
