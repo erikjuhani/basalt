@@ -2,9 +2,11 @@
 
 Basalt uses `j` and `k` to move, and you can change every key binding.
 
-Turn on vim mode to get modal editing in the note editor:
+Turn on the experimental editor and vim mode to get modal editing in the note editor:
 
 ```toml
+[note_editor]
+experimental = true
 vim_mode = true
 ```
 

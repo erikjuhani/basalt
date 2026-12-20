@@ -9,10 +9,13 @@ With the configuration you can:
 
 - Change the key bindings of each pane.
 - Choose a theme, or make your own.
+- Turn on the experimental editor to edit notes in Basalt.
 - Turn on vim mode for the editor.
 - Add custom commands that run a program on the current note.
 
 ```toml
+[note_editor]
+experimental = true
 vim_mode = true
 
 [global]
