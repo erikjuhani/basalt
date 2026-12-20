@@ -94,6 +94,27 @@ In the [[Explorer]], use `j`/`k` or arrow keys to move through the file list. Pr
 
 Each open note gets its own tab in the bar along the top, keeping its cursor and scroll position. Cycle tabs with `Ctrl+n`/`Ctrl+p` and close the active one with `Ctrl+w`.
 
+## Creating a note
+
+1. In the [[Explorer]], select the folder for the new note.
+2. Press `n`. [[Basalt]] creates a note named "Untitled" and selects it.
+3. Press `r`, type a name and press `Enter`.
+4. Press `Enter` to open the note.
+
+Press `Shift+n` to create a folder. To write in the note, turn on the [[Editor (experimental)|experimental editor]] or bind an external editor. See [[Editing and Formatting|editing notes]].
+
+## Linking notes
+
+A wiki-link connects one note to another. Write the name of the other note in double square brackets:
+
+```markdown
+[[Installation]]
+```
+
+In the [[Note editor]], put the cursor on a link and press `Enter` to follow it. If the note does not exist, [[Basalt]] creates it. In read view, `]` and `[` move to the next and the previous link.
+
+When you rename a note, [[Basalt]] updates every wiki-link to it in the vault. See [[Editing and Formatting|links]] for all link forms.
+
 ## Switching vaults
 
 Press `Space` then `v` to open the vault selector and switch to a different vault.

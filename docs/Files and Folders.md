@@ -1,5 +1,7 @@
 [[Basalt]] works with your existing Obsidian vaults, displaying notes and folders in the [[Explorer]] pane.
 
+A vault is a folder on your computer, and each note is a plain markdown file in it. Because the notes are plain files, you can open them in any text editor, keep them in Git and sync them with any file sync tool. [[Basalt]] and Obsidian can use the same vault.
+
 ## Vault detection
 
 [[Basalt]] automatically detects Obsidian vaults by reading Obsidian's configuration file:
