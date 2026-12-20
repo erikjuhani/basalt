@@ -2,7 +2,7 @@ Hide
 # Create a note with a fenced Rust code block
 Type "printf '# Syntax highlighting\n\nName a language on the fence and the code gets colours.\n\n\140\140\140rust\nfn greet(name: &str) -> String {\n    // Build the greeting\n    format!(\042Hello, {name}!\042)\n}\n\nfn main() {\n    let greeting = greet(\042Basalt\042);\n    println!(\042{greeting}\042);\n}\n\140\140\140\n' > docs/Code.md"
 Enter
-Type "cargo run --release -q -- --theme $BASALT_THEME"
+Type "cargo run --release -q -- --vault docs --theme $BASALT_THEME"
 Enter
 Sleep 3s
 Show

@@ -1,5 +1,4 @@
 use clap::Parser;
-use std::path::PathBuf;
 
 use basalt_core::obsidian::{self, Error, Vault};
 use basalt_tui::{
@@ -20,23 +19,24 @@ fn main() -> Result<(), Error> {
     let obsidian_config = obsidian_config.unwrap_or_default();
     let vaults = obsidian_config.vaults();
 
-    let initial_vault = match std::env::var("BASALT_EXP_VAULT_PATH") {
-        Ok(path) => {
-            let path = PathBuf::from(&path).canonicalize()?;
+    let initial_vault = cli
+        .vault
+        .map(|path| {
+            let path = path.canonicalize()?;
             let name = path
                 .file_name()
-                .and_then(|os_str| os_str.to_str().map(|str| str.to_string()))
+                .and_then(|name| name.to_str())
+                .map(str::to_string)
                 .ok_or_else(|| Error::InvalidPathName(path.to_path_buf()))?;
 
-            Some(Vault {
+            Ok::<_, Error>(Vault {
                 name,
                 path,
                 open: false,
                 ts: 0,
             })
-        }
-        Err(_) => None,
-    };
+        })
+        .transpose()?;
 
     let initial_file = match cli.path {
         Some(path) => {
@@ -54,11 +54,7 @@ fn main() -> Result<(), Error> {
         _ => None,
     };
 
-    // `BASALT_EXP_IMAGE_HALFBLOCKS` forces half-blocks (e.g. for VHS).
-    let picker = match std::env::var_os("BASALT_EXP_IMAGE_HALFBLOCKS") {
-        Some(_) => Picker::halfblocks(),
-        None => Picker::from_query_stdio().unwrap_or_else(|_| Picker::halfblocks()),
-    };
+    let picker = Picker::from_query_stdio().unwrap_or_else(|_| Picker::halfblocks());
 
     let terminal = ratatui::init();
 
