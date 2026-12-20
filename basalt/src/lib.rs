@@ -14,6 +14,7 @@ pub mod link_worker;
 pub mod motion;
 pub mod note_editor;
 pub mod outline;
+pub mod sandbox;
 pub mod search;
 pub mod splash_modal;
 pub mod statusbar;

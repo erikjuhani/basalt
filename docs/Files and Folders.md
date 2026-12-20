@@ -1,5 +1,7 @@
 [[Basalt]] works with your existing Obsidian vaults, displaying notes and folders in the [[Explorer]] pane.
 
+A vault is a folder on your computer, and each note is a plain markdown file in it. Because the notes are plain files, you can open them in any text editor, keep them in Git and sync them with any file sync tool. [[Basalt]] and Obsidian can use the same vault.
+
 ## Vault detection
 
 [[Basalt]] automatically detects Obsidian vaults by reading Obsidian's configuration file:
@@ -56,6 +58,18 @@ If the file does not exist, [[Basalt]] creates it as an empty file. A file path 
 To return to a vault, press `Space` then `v` and select a vault. The [[Explorer]] then appears.
 
 ![[file-mode.avif]]
+
+## Sandbox vault
+
+Use the sandbox vault to try [[Basalt]] or to test a change without a real vault. Start [[Basalt]] with the `--sandbox` flag:
+
+```
+basalt --sandbox
+```
+
+[[Basalt]] creates a temporary vault with sample notes and opens it. Like the Obsidian sandbox, the notes show each kind of markdown formatting, for example callouts, tables, images and Mermaid diagrams. You can change, create and delete notes in it. When you quit, [[Basalt]] deletes the vault, so each start gives the same sample notes.
+
+The sandbox does not need Obsidian.
 
 ## Current limitations
 

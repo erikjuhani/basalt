@@ -260,7 +260,7 @@ fn has_relevant_extension(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::tempdir;
+    use crate::sandbox::Sandbox;
 
     fn is_relevant_path(path: &str) -> bool {
         let path = Path::new(path);
@@ -331,8 +331,8 @@ mod tests {
         ));
     }
 
-    fn vault_with_ignored_dirs() -> tempfile::TempDir {
-        let dir = tempdir().unwrap();
+    fn vault_with_ignored_dirs() -> Sandbox {
+        let dir = Sandbox::empty().unwrap();
         let root = dir.path();
         fs::create_dir_all(root.join("a/b")).unwrap();
         fs::create_dir_all(root.join(".git/objects")).unwrap();
@@ -421,7 +421,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn watcher_reports_edits_apart_from_new_notes() {
-        let dir = tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let note = dir.path().join("note.md");
         fs::write(&note, "").unwrap();
 
@@ -443,7 +443,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn watcher_reports_changes_in_a_vault_opened_through_a_symlink() {
-        let dir = tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         fs::create_dir(dir.path().join("vault")).unwrap();
         let link = dir.path().join("link");
         std::os::unix::fs::symlink(dir.path().join("vault"), &link).unwrap();

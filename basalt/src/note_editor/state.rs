@@ -1407,6 +1407,7 @@ fn shift_node(node: &mut ast::Node, offset: usize, shift: isize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sandbox::Sandbox;
     use ratatui::layout::Size;
     use std::path::Path;
 
@@ -1420,7 +1421,7 @@ mod tests {
 
     #[test]
     fn autosave_skips_unmodified_note() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let path = dir.path().join("note.md");
         let mut state = insert_editor(&path, "hello\n");
 
@@ -1430,7 +1431,7 @@ mod tests {
 
     #[test]
     fn autosave_writes_uncommitted_insert_edits_and_stays_in_insert_mode() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let path = dir.path().join("note.md");
         let mut state = insert_editor(&path, "hello\n");
         state.insert_char('X');
@@ -1453,7 +1454,7 @@ mod tests {
 
     #[test]
     fn autosave_clears_modified_outside_insert_mode() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let path = dir.path().join("note.md");
         let mut state = insert_editor(&path, "hello\n");
         state.insert_char('X');

@@ -821,7 +821,9 @@ mod tests {
     use ratatui::layout::Size;
 
     use super::*;
-    use crate::{config::Symbols, note_editor::state::EditMode, outline::OutlineState};
+    use crate::{
+        config::Symbols, note_editor::state::EditMode, outline::OutlineState, sandbox::Sandbox,
+    };
 
     fn vim_edit_state(content: &str) -> NoteEditorState<'static> {
         let mut state =
@@ -1201,7 +1203,7 @@ mod tests {
 
     #[test]
     fn insert_mode_ctrl_x_saves_and_keeps_editing() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let path = dir.path().join("note.md");
         std::fs::write(&path, "ab\n").unwrap();
         let mut state = NoteEditorState::new("ab\n", "note", &path, &Symbols::unicode());

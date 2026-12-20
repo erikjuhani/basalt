@@ -259,7 +259,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use super::*;
-    use crate::config::Symbols;
+    use crate::{config::Symbols, sandbox::Sandbox};
 
     fn tab(name: &str) -> Tab<'static> {
         tab_in("", name)
@@ -474,7 +474,7 @@ mod tests {
 
     #[test]
     fn save_modified_writes_every_dirty_tab() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let (a, b) = (dir.path().join("a.md"), dir.path().join("b.md"));
         let mut tabs = Tabs::default();
         tabs.open(dirty_tab_at(&a));
@@ -490,7 +490,7 @@ mod tests {
 
     #[test]
     fn save_active_leaves_other_tabs_dirty() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let (a, b) = (dir.path().join("a.md"), dir.path().join("b.md"));
         let mut tabs = Tabs::default();
         tabs.open(dirty_tab_at(&a));
@@ -535,7 +535,7 @@ mod tests {
 
     #[test]
     fn autosave_active_writes_only_the_focused_tab() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut tabs = Tabs::default();
         tabs.open(edited_tab(dir.path(), "a"));
         tabs.open(edited_tab(dir.path(), "b"));
@@ -550,7 +550,7 @@ mod tests {
 
     #[test]
     fn autosave_all_writes_every_modified_tab() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = Sandbox::empty().unwrap();
         let mut tabs = Tabs::default();
         tabs.open(edited_tab(dir.path(), "a"));
         tabs.open(tab("clean"));

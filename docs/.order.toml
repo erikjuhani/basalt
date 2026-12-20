@@ -16,6 +16,8 @@
 "Known Limitations"                     = 80
 
 "Getting started/Installation"          = 1
+"Getting started/Coming from Obsidian"  = 2
+"Getting started/Coming from Vim"       = 3
 
 "User interface/User interface"         = 1
 "User interface/Explorer"               = 2

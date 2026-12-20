@@ -134,13 +134,15 @@ cursor out of the link also closes the dropdown.
 
 ## Text styling
 
-While [[Basalt]] parses bold, italic and strikethrough syntax, these styles are **not yet rendered visually** in the terminal:
+Bold, italic and strikethrough text render with the matching terminal style:
 
 ```markdown
-**bold text**      (parsed but not styled)
-*italic text*      (parsed but not styled)
-~~strikethrough~~  (parsed but not styled)
+**bold text**
+*italic text*
+~~strikethrough~~
 ```
+
+The markup characters stay hidden in read view and show on the line under the cursor while you edit.
 
 ## Editing notes
 
