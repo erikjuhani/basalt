@@ -379,13 +379,15 @@ mod tests {
         );
     }
 
-    fn changes_within(watcher: &mut VaultWatcher, polls: usize) -> Changes {
-        (0..polls)
+    /// FSEvents can deliver stale events from before the watch started, such as the creation of
+    /// the vault directory, so polling stops only at the changes that name `path`.
+    fn changes_to(watcher: &mut VaultWatcher, path: &Path) -> Changes {
+        (0..20)
             .map(|_| {
                 std::thread::sleep(DEBOUNCE);
                 watcher.drain()
             })
-            .find(|changes| !changes.paths.is_empty())
+            .find(|changes| changes.paths.iter().any(|changed| changed == path))
             .unwrap_or_default()
     }
 
@@ -427,13 +429,13 @@ mod tests {
         std::thread::sleep(DEBOUNCE);
         fs::read_to_string(&note).unwrap();
         fs::write(&note, "edited").unwrap();
-        let edited = changes_within(&mut watcher, 20);
+        let edited = changes_to(&mut watcher, &note);
         assert!(!edited.tree);
         assert_eq!(edited.paths, [note]);
 
         let other = dir.path().join("other.md");
         fs::write(&other, "").unwrap();
-        let created = changes_within(&mut watcher, 20);
+        let created = changes_to(&mut watcher, &other);
         assert!(created.tree);
         assert!(created.paths.contains(&other));
     }
@@ -450,8 +452,9 @@ mod tests {
         std::thread::sleep(DEBOUNCE);
         fs::write(link.join("note.md"), "").unwrap();
 
-        let changes = changes_within(&mut watcher, 20);
+        let note = link.join("note.md");
+        let changes = changes_to(&mut watcher, &note);
         assert!(changes.tree);
-        assert!(changes.paths.contains(&link.join("note.md")));
+        assert!(changes.paths.contains(&note));
     }
 }
