@@ -8,6 +8,5 @@ Source tapes/causeway-light.tape
 
 Output frames/
 
-Env BASALT_EXP_VAULT_PATH "docs"
 
 Source tapes/rename.tape

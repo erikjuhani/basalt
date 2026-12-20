@@ -12,6 +12,10 @@ pub struct Cli {
     #[arg(value_name = "FILE")]
     pub path: Option<PathBuf>,
 
+    /// Open the vault at this directory instead of choosing one from the Obsidian config
+    #[arg(long, value_name = "DIR", conflicts_with = "path")]
+    pub vault: Option<PathBuf>,
+
     /// Open the debug log overlay on startup
     #[arg(long)]
     pub debug: bool,

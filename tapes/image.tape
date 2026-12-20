@@ -5,7 +5,7 @@ Type "mkdir -p docs/attachments && cp assets/basalt.png docs/attachments/basalt.
 Enter
 Type "printf '![[basalt.png]]\n\n# Inline images\n\nBasalt renders the embedded image above inline, scaled to the note width. It scrolls with the note, rendering partially as it passes through the viewport.\n' > docs/Images.md"
 Enter
-Type "cargo run --release -q -- --theme $BASALT_THEME"
+Type "cargo run --release -q -- --vault docs --theme $BASALT_THEME"
 Enter
 Sleep 3s
 Show

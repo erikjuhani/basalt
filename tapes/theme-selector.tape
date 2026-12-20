@@ -1,5 +1,5 @@
 Hide
-Type "cargo run --release -q -- --theme $BASALT_THEME"
+Type "cargo run --release -q -- --vault docs --theme $BASALT_THEME"
 Enter
 Sleep 3s
 Show

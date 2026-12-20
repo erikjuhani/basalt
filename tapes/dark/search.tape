@@ -8,6 +8,5 @@ Source tapes/causeway-dark.tape
 
 Output frames/
 
-Env BASALT_EXP_VAULT_PATH "docs"
 
 Source tapes/search.tape

@@ -16,4 +16,4 @@ cp "$demo/basalt.toml" "$home/.basalt.toml"
 cp "$demo/Columnar Basalt.md" "$note"
 
 DEMO_DIR=$demo tmux -u -L "basalt-demo-$$" -f "$demo/tmux.conf" new-session \
-  "HOME='$home' BASALT_EXP_VAULT_PATH=docs target/release/basalt --theme ${BASALT_THEME:-causeway-dark}"
+  "HOME='$home' target/release/basalt --vault docs --theme ${BASALT_THEME:-causeway-dark}"
