@@ -6,6 +6,8 @@ DARK_AVIFS := $(DARK_TAPES:tapes/dark/%.tape=assets/dark/%.avif)
 LIGHT_TAPES := $(wildcard tapes/light/*.tape)
 LIGHT_AVIFS := $(LIGHT_TAPES:tapes/light/%.tape=assets/light/%.avif)
 
+CARGO ?= $(shell command -v cargo || echo $(HOME)/.cargo/bin/cargo)
+
 AVIF_QUALITY ?= 50
 AVIF_SPEED ?= 6
 AVIF_FPS ?= 25
@@ -18,7 +20,7 @@ avifs-dark: release-build $(DARK_AVIFS)
 avifs-light: release-build $(LIGHT_AVIFS)
 
 release-build:
-	cargo build --release -q
+	$(CARGO) build --release -q
 
 define record-avif
 	@command -v avifenc >/dev/null || { echo "avifenc not found. Install it with: brew install libavif"; exit 1; }
@@ -57,25 +59,25 @@ assets/light/%.avif: tapes/light/%.tape
 check:
 	@$(MAKE) fmt-check
 	@if command -v pinact >/dev/null 2>&1; then find .github/workflows -name '*.yml' -print0 | xargs -0 pinact run --check ; fi
-	cargo check --locked --profile ci --workspace --all-targets
-	cargo clippy --profile ci --workspace --all-targets -- -D warnings
-	cargo nextest run --cargo-profile ci --workspace --all-targets
-	cargo test --profile ci --workspace --doc
-	cargo build --profile ci --workspace --all-targets
-	cargo package --no-verify --allow-dirty
+	$(CARGO) check --locked --profile ci --workspace --all-targets
+	$(CARGO) clippy --profile ci --workspace --all-targets -- -D warnings
+	$(CARGO) nextest run --cargo-profile ci --workspace --all-targets
+	$(CARGO) test --profile ci --workspace --doc
+	$(CARGO) build --profile ci --workspace --all-targets
+	$(CARGO) package --no-verify --allow-dirty
 
 fmt: cargo-fmt json-fmt
 
 fmt-check: cargo-fmt-check json-fmt-check
 
 cargo-fmt:
-	cargo fmt --all
+	$(CARGO) fmt --all
 
 json-fmt:
 	find . -name "*.json" -not -path "./target/*" -not -path "*/.*/*" -exec sh -c 'jq "." "$$1" > tmp && mv tmp "$$1"' _ {} \;
 
 cargo-fmt-check:
-	cargo fmt --all --check
+	$(CARGO) fmt --all --check
 
 json-fmt-check:
 	find . -name "*.json" -not -path "./target/*" -not -path "*/.*/*" | xargs -I {} sh -c 'jq "." "{}" | diff --color=always -u0 "{}" -'
