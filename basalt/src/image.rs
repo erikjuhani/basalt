@@ -21,6 +21,7 @@ use crate::{
     config::Theme,
     diagram::{self, Palette},
     note_editor::{ast::ImageSource, ImageEntry},
+    terminal_colors::TerminalColors,
 };
 
 const MAX_FETCH_BYTES: u64 = 32 * 1024 * 1024;
@@ -116,6 +117,7 @@ struct Cached {
 
 pub struct ImageStore {
     font_size: Size,
+    terminal_colors: TerminalColors,
     palette: Palette,
     vault: Vault,
     sources: HashMap<Target, ImageEntry>,
@@ -128,7 +130,7 @@ pub struct ImageStore {
 }
 
 impl ImageStore {
-    pub fn new(picker: Picker) -> Self {
+    pub fn new(picker: Picker, terminal_colors: TerminalColors) -> Self {
         let font_size = Size::new(picker.font_size().width, picker.font_size().height);
 
         let (decode_jobs, decode_rx) = mpsc::channel::<LoadRequest>();
@@ -179,7 +181,8 @@ impl ImageStore {
 
         Self {
             font_size,
-            palette: Palette::from(&Theme::default()),
+            terminal_colors,
+            palette: Palette::new(&Theme::default(), &terminal_colors),
             vault: Vault::default(),
             sources: HashMap::new(),
             entries: HashMap::new(),
@@ -199,7 +202,8 @@ impl ImageStore {
         }
     }
 
-    pub fn set_palette(&mut self, palette: Palette) {
+    pub fn set_theme(&mut self, theme: &Theme) {
+        let palette = Palette::new(theme, &self.terminal_colors);
         if self.palette != palette {
             self.palette = palette;
             self.sources.retain(|target, _| !target.is_stale(palette));

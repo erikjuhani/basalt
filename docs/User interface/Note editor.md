@@ -35,7 +35,7 @@ Basalt draws these diagram types:
 - C4, block, architecture and requirement diagrams
 - Mindmaps, Git graphs, ZenUML, packet, radar and treemap diagrams
 
-The diagram text has the height of the editor text. The diagram takes its colours from the theme. If the theme uses the terminal default, the diagram uses a fixed colour.
+The diagram text has the height of the editor text. The diagram takes its colours from the theme. If the theme uses a named colour or the terminal default, Basalt asks the terminal for the matching RGB value at startup. If the terminal does not answer, Basalt uses a standard palette.
 
 The renderer measures text with a font of the system. It keeps a copy of that font in `mmdr/font-cache` under `$XDG_CACHE_HOME`, or under `~/.cache` if that variable is not set.
 

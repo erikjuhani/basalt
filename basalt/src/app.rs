@@ -45,7 +45,7 @@ use crate::{
         self, symbol::Symbols, Config, Keystroke, LineNumbers, NoteEditorMode, TabsSync, Theme,
     },
     debug_log::{self, DebugLogModal, DebugLogModalState, LogLevel},
-    diagram::{self, Palette},
+    diagram,
     explorer::{self, Explorer, ExplorerState, Item, Visibility},
     header::Header,
     help_modal::{self, HelpModal, HelpModalState},
@@ -63,6 +63,7 @@ use crate::{
     statusbar::{StatusBar, StatusBarState},
     stylized_text::{self, FontStyle},
     tabs::{Tab, TabEditor, Tabs},
+    terminal_colors::TerminalColors,
     text_counts::{CharCount, WordCount},
     theme_selector_modal::{self, ThemeSelectorModal, ThemeSelectorModalState},
     toast::{self, Toast, TOAST_WIDTH},
@@ -773,6 +774,7 @@ pub struct Startup<'a> {
     pub theme_override: Option<String>,
     pub obsidian_config_error: Option<String>,
     pub picker: Picker,
+    pub terminal_colors: TerminalColors,
 }
 
 #[derive(Clone, PartialEq)]
@@ -905,6 +907,7 @@ impl<'a> App<'a> {
         config: Config<'a>,
         terminal: DefaultTerminal,
         picker: Picker,
+        terminal_colors: TerminalColors,
     ) -> Self {
         let terminal = Arc::new(Mutex::new(terminal));
         Self {
@@ -913,7 +916,7 @@ impl<'a> App<'a> {
             config,
             flusher: Flusher::spawn(Arc::clone(&terminal)),
             terminal,
-            images: RefCell::new(ImageStore::new(picker)),
+            images: RefCell::new(ImageStore::new(picker, terminal_colors)),
             vault_watcher: RefCell::new(None),
             background_hydration: RefCell::new(None),
             vault_scan: RefCell::new(None),
@@ -1050,6 +1053,7 @@ impl<'a> App<'a> {
             theme_override,
             obsidian_config_error,
             picker,
+            terminal_colors,
         } = startup;
 
         // Off the main thread: compiling every grammar would stall the first layout.
@@ -1143,7 +1147,7 @@ impl<'a> App<'a> {
 
         apply_theme(&mut state, config.theme);
 
-        App::new(state, config, terminal, picker).run()
+        App::new(state, config, terminal, picker, terminal_colors).run()
     }
 
     fn run(&'a mut self) -> Result<()> {
@@ -1288,7 +1292,7 @@ impl<'a> App<'a> {
             return;
         };
         editor.set_image_meta(store.font_size(), config.image_max_height);
-        store.set_palette(Palette::from(&state.theme));
+        store.set_theme(&state.theme);
 
         let sources = ast::image_sources(&editor.ast_nodes);
         sources
