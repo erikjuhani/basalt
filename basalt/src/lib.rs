@@ -21,6 +21,7 @@ pub mod splash_modal;
 pub mod statusbar;
 pub mod stylized_text;
 pub mod tabs;
+pub mod terminal_colors;
 pub mod text_counts;
 pub mod theme_selector;
 pub mod theme_selector_modal;

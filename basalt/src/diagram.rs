@@ -2,15 +2,16 @@ use std::sync::{Arc, LazyLock};
 
 use image::RgbaImage;
 use mermaid_rs_renderer::{render_strict, RenderOptions};
-use ratatui::{layout::Size, style::Color};
+use ratatui::layout::Size;
 use resvg::{
     tiny_skia::{Pixmap, Transform},
     usvg::{self, fontdb},
 };
 
-use crate::config::Theme;
-
-pub type Rgb = [u8; 3];
+use crate::{
+    config::Theme,
+    terminal_colors::{Rgb, TerminalColors},
+};
 
 /// The renderer measures text with the system fonts, so the image draws with them too.
 static FONTS: LazyLock<Arc<fontdb::Database>> = LazyLock::new(|| {
@@ -20,25 +21,6 @@ static FONTS: LazyLock<Arc<fontdb::Database>> = LazyLock::new(|| {
 });
 
 const TEXT_HEIGHT_PER_CELL: f32 = 0.8;
-
-const ANSI: [Rgb; 16] = [
-    [0, 0, 0],
-    [205, 49, 49],
-    [13, 188, 121],
-    [229, 229, 16],
-    [36, 114, 200],
-    [188, 63, 188],
-    [17, 168, 205],
-    [229, 229, 229],
-    [102, 102, 102],
-    [241, 76, 76],
-    [35, 209, 139],
-    [245, 245, 67],
-    [59, 142, 234],
-    [214, 112, 214],
-    [41, 184, 219],
-    [255, 255, 255],
-];
 
 /// An image cannot draw in the terminal default colours, so each theme colour resolves to RGB.
 /// A default background stays transparent.
@@ -51,21 +33,20 @@ pub struct Palette {
     pub background: Option<Rgb>,
 }
 
-impl From<&Theme> for Palette {
-    fn from(theme: &Theme) -> Self {
+impl Palette {
+    pub fn new(theme: &Theme, terminal: &TerminalColors) -> Self {
+        let rgb = |color| terminal.rgb(color);
         Self {
-            text: rgb(theme.text).unwrap_or(ANSI[7]),
-            line: rgb(theme.muted).unwrap_or(ANSI[8]),
+            text: rgb(theme.text).unwrap_or(terminal.foreground),
+            line: rgb(theme.muted).unwrap_or(terminal.foreground),
             fill: rgb(theme.code_bg)
                 .or(rgb(theme.background))
-                .unwrap_or(ANSI[0]),
-            border: rgb(theme.info).unwrap_or(ANSI[12]),
+                .unwrap_or(terminal.background),
+            border: rgb(theme.info).unwrap_or(terminal.foreground),
             background: rgb(theme.background),
         }
     }
-}
 
-impl Palette {
     fn theme(self) -> mermaid_rs_renderer::Theme {
         let [text, line, fill, border] = [self.text, self.line, self.fill, self.border].map(hex);
         mermaid_rs_renderer::Theme {
@@ -96,48 +77,9 @@ fn hex([red, green, blue]: Rgb) -> String {
     format!("#{red:02x}{green:02x}{blue:02x}")
 }
 
-fn rgb(color: Color) -> Option<Rgb> {
-    match color {
-        Color::Reset => None,
-        Color::Rgb(red, green, blue) => Some([red, green, blue]),
-        Color::Indexed(index) => Some(indexed(index)),
-        Color::Black => Some(ANSI[0]),
-        Color::Red => Some(ANSI[1]),
-        Color::Green => Some(ANSI[2]),
-        Color::Yellow => Some(ANSI[3]),
-        Color::Blue => Some(ANSI[4]),
-        Color::Magenta => Some(ANSI[5]),
-        Color::Cyan => Some(ANSI[6]),
-        Color::Gray => Some(ANSI[7]),
-        Color::DarkGray => Some(ANSI[8]),
-        Color::LightRed => Some(ANSI[9]),
-        Color::LightGreen => Some(ANSI[10]),
-        Color::LightYellow => Some(ANSI[11]),
-        Color::LightBlue => Some(ANSI[12]),
-        Color::LightMagenta => Some(ANSI[13]),
-        Color::LightCyan => Some(ANSI[14]),
-        Color::White => Some(ANSI[15]),
-    }
-}
-
-fn indexed(index: u8) -> Rgb {
-    let level = |step: u8| if step == 0 { 0 } else { 55 + step * 40 };
-    match index {
-        0..=15 => ANSI[usize::from(index)],
-        16..=231 => {
-            let cube = index - 16;
-            [level(cube / 36), level(cube / 6 % 6), level(cube % 6)]
-        }
-        232..=255 => [8 + (index - 232) * 10; 3],
-    }
-}
-
 pub fn preload() {
-    let _ = draw(
-        "flowchart LR\n  a --> b",
-        Palette::from(&Theme::default()),
-        Size::new(1, 2),
-    );
+    let palette = Palette::new(&Theme::default(), &TerminalColors::default());
+    let _ = draw("flowchart LR\n  a --> b", palette, Size::new(1, 2));
 }
 
 pub fn draw(source: &str, palette: Palette, cell: Size) -> Option<RgbaImage> {
@@ -186,7 +128,7 @@ mod tests {
     const CELL: Size = Size::new(9, 18);
 
     fn palette() -> Palette {
-        Palette::from(&Theme::default())
+        Palette::new(&Theme::default(), &TerminalColors::default())
     }
 
     fn shows(image: &RgbaImage, color: Rgb) -> bool {
@@ -224,12 +166,14 @@ mod tests {
     }
 
     #[test]
-    fn a_theme_colour_resolves_to_rgb_and_the_terminal_default_falls_back() {
-        assert_eq!(rgb(Color::Rgb(1, 2, 3)), Some([1, 2, 3]));
-        assert_eq!(rgb(Color::Indexed(196)), Some([255, 0, 0]));
-        assert_eq!(rgb(Color::Indexed(232)), Some([8, 8, 8]));
-        assert_eq!(rgb(Color::Reset), None);
-        assert_eq!(palette().text, ANSI[7]);
-        assert_eq!(palette().background, None);
+    fn a_terminal_default_resolves_to_the_terminal_colours() {
+        let terminal = TerminalColors {
+            foreground: [1, 1, 1],
+            background: [2, 2, 2],
+            ..TerminalColors::default()
+        };
+        let palette = Palette::new(&Theme::default(), &terminal);
+        assert_eq!(palette.text, [1, 1, 1]);
+        assert_eq!(palette.background, None);
     }
 }
