@@ -16,6 +16,10 @@ pub struct Cli {
     #[arg(long, value_name = "DIR", conflicts_with = "path")]
     pub vault: Option<PathBuf>,
 
+    /// Open a temporary vault with sample notes. Basalt deletes the vault on quit
+    #[arg(long, conflicts_with_all = ["path", "vault"])]
+    pub sandbox: bool,
+
     /// Open the debug log overlay on startup
     #[arg(long)]
     pub debug: bool,

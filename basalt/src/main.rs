@@ -5,6 +5,7 @@ use basalt_tui::{
     app::{App, Startup},
     cli::Cli,
     debug_log,
+    sandbox::Sandbox,
 };
 use ratatui::crossterm::{cursor::SetCursorStyle, execute};
 use ratatui_image::picker::Picker;
@@ -18,6 +19,8 @@ fn main() -> Result<(), Error> {
     let obsidian_config_error = obsidian_config.as_ref().err().map(ToString::to_string);
     let obsidian_config = obsidian_config.unwrap_or_default();
     let vaults = obsidian_config.vaults();
+
+    let sandbox = cli.sandbox.then(Sandbox::create).transpose()?;
 
     let initial_vault = cli
         .vault
@@ -37,6 +40,7 @@ fn main() -> Result<(), Error> {
             })
         })
         .transpose()?;
+    let initial_vault = sandbox.as_ref().map(Sandbox::vault).or(initial_vault);
 
     let initial_file = match cli.path {
         Some(path) => {
