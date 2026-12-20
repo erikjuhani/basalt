@@ -1,6 +1,6 @@
 # Lists
 
-## Unordered
+## Unordered list
 
 - Granite
 - Basalt
@@ -8,14 +8,16 @@
   - Pillow basalt
 - Obsidian
 
-## Ordered
+## Ordered list
 
-1. Lava cools.
-2. The rock contracts.
-3. Columns form.
+1. Lava flows out.
+2. The lava cools.
+3. The rock contracts and cracks into columns.
 
-## Tasks
+## Mixed list
 
-- [x] Find a vault
-- [ ] Write a note
-- [ ] Link two notes
+1. Igneous rocks
+   - Basalt
+   - Granite
+2. Sedimentary rocks
+   - Sandstone

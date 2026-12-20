@@ -1,13 +1,21 @@
 # Start here
 
-This is the Basalt sandbox. It is a temporary vault. Basalt deletes it when you quit, so you can change anything here.
+Welcome to the Basalt sandbox. This vault is temporary. Basalt deletes it when you quit, so you can change anything here.
 
 Use the sandbox to try Basalt or to test a change without a real vault.
 
-## Things to try
+## Where to go next
 
-- [ ] Open a note in the [[Formatting/Headings|Formatting]] folder.
-- [ ] Follow a link from [[Links]].
-- [ ] Create a note with `n` in the explorer.
-- [ ] Rename this note with `r` and see the links update.
-- [ ] Press `?` to see the key bindings.
+- If you are new to Basalt, read [[Get started with Basalt]].
+- To see the markdown that Basalt can show, read [[Format your notes]].
+- To learn how a vault works, read [[Vault is just a local folder]].
+- To make Basalt fit your workflow, read [[Configure Basalt your way]].
+
+## Where you come from
+
+- [[From Obsidian]]
+- [[From Vim]]
+- [[No prior experience]]
+
+> [!tip]
+> Press `?` at any time to see the key bindings.
