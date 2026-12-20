@@ -8,6 +8,4 @@ Source tapes/causeway-light.tape
 
 Output frames/
 
-Env BASALT_EXP_IMAGE_HALFBLOCKS "1"
-
 Source tapes/image.tape

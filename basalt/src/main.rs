@@ -54,11 +54,7 @@ fn main() -> Result<(), Error> {
         _ => None,
     };
 
-    // `BASALT_EXP_IMAGE_HALFBLOCKS` forces half-blocks (e.g. for VHS).
-    let picker = match std::env::var_os("BASALT_EXP_IMAGE_HALFBLOCKS") {
-        Some(_) => Picker::halfblocks(),
-        None => Picker::from_query_stdio().unwrap_or_else(|_| Picker::halfblocks()),
-    };
+    let picker = Picker::from_query_stdio().unwrap_or_else(|_| Picker::halfblocks());
 
     let terminal = ratatui::init();
 
