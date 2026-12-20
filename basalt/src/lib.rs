@@ -5,6 +5,7 @@ pub mod command;
 pub mod completion;
 pub mod config;
 pub mod debug_log;
+pub mod diagram;
 pub mod explorer;
 pub mod header;
 pub mod help_modal;
