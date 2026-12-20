@@ -2,15 +2,13 @@ This page documents current limitations and features not yet implemented.
 
 ## Markdown rendering
 
-- Images are not rendered
 - Horizontal rules are not rendered
-- Inline text styles (bold, italic, strikethrough) are parsed but not styled
+- Highlights (`==text==`) and comments (`%%text%%`) are not rendered
+- Mermaid diagrams render as code blocks
 - Math blocks (`$...$`, `$$...$$`) are not supported
 - Footnotes are not supported
 - HTML content is not supported
-- External links are not clickable
 - Callout folding (`> [!note]-`) is not interactive; folds render expanded
-- Task items `- [ ]` and `- [x]` work; `- [?]` is not supported
 - Code block syntax highlighting covers Rust, TOML, JSON, Bash, JavaScript, TypeScript, Python, Go, YAML and C; a fence naming another language renders as plain code
 
 ## File operations
@@ -18,7 +16,6 @@ This page documents current limitations and features not yet implemented.
 - Deleting notes or folders is not supported
 - Moving notes or folders is not supported
 - Copying notes or folders is not supported
-- Searching notes is not supported
 
 ## Editor
 
