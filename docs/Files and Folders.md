@@ -65,7 +65,7 @@ Use the sandbox vault to try [[Basalt]] or to test a change without a real vault
 basalt --sandbox
 ```
 
-[[Basalt]] creates a temporary vault with sample notes and opens it. You can change, create and delete notes in it. When you quit, [[Basalt]] deletes the vault, so each start gives the same sample notes.
+[[Basalt]] creates a temporary vault with sample notes and opens it. Like the Obsidian sandbox, the notes show each kind of markdown formatting, for example callouts, tables, images and Mermaid diagrams. You can change, create and delete notes in it. When you quit, [[Basalt]] deletes the vault, so each start gives the same sample notes.
 
 The sandbox does not need Obsidian.
 
