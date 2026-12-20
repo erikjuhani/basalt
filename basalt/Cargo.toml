@@ -49,7 +49,7 @@ ureq = "3.3.0"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 
 [dev-dependencies]
-indoc = "=2.0.8"
+indoc = "=2.0.9"
 insta = "=1.49.0"
 similar-asserts.workspace = true
 
