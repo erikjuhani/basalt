@@ -17,7 +17,11 @@ use image::DynamicImage;
 use ratatui::layout::Size;
 use ratatui_image::{picker::Picker, sliced::SlicedProtocol, Resize};
 
-use crate::note_editor::{ast::ImageSource, ImageEntry};
+use crate::{
+    config::Theme,
+    diagram::{self, Palette},
+    note_editor::{ast::ImageSource, ImageEntry},
+};
 
 const MAX_FETCH_BYTES: u64 = 32 * 1024 * 1024;
 
@@ -29,6 +33,7 @@ const MAX_IMAGE_DIM: u32 = 1600;
 pub enum ImageKey {
     Path(PathBuf),
     Url(String),
+    Diagram { source: String, palette: Palette },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,12 +50,27 @@ enum Target {
 }
 
 impl Target {
-    fn new(source: &ImageSource, note_dir: &Path) -> Self {
+    fn new(source: &ImageSource, note_dir: &Path, palette: Palette) -> Self {
         match source {
             ImageSource::Embed(name) => Self::Embed(name.clone()),
             ImageSource::Path(path) => Self::Key(ImageKey::Path(note_dir.join(path))),
             ImageSource::Url(url) => Self::Key(ImageKey::Url(url.clone())),
+            ImageSource::Mermaid(source) => Self::Key(ImageKey::Diagram {
+                source: source.clone(),
+                palette,
+            }),
         }
+    }
+
+    fn is_stale(&self, palette: Palette) -> bool {
+        matches!(self, Self::Key(key) if key.is_stale(palette))
+    }
+}
+
+impl ImageKey {
+    /// Whether the key holds a diagram drawn in other colours.
+    fn is_stale(&self, palette: Palette) -> bool {
+        matches!(self, Self::Diagram { palette: drawn, .. } if *drawn != palette)
     }
 }
 
@@ -96,6 +116,7 @@ struct Cached {
 
 pub struct ImageStore {
     font_size: Size,
+    palette: Palette,
     vault: Vault,
     sources: HashMap<Target, ImageEntry>,
     entries: HashMap<ImageKey, Cached>,
@@ -120,7 +141,7 @@ impl ImageStore {
             while let Ok(LoadRequest { target, vault }) = decode_rx.recv() {
                 let decoded = resolve(&target, &vault)
                     .and_then(|key| {
-                        load_image(&key, &agent).map(|image| Decoded::Ready {
+                        load_image(&key, &agent, font_size).map(|image| Decoded::Ready {
                             target: target.clone(),
                             key,
                             image,
@@ -158,6 +179,7 @@ impl ImageStore {
 
         Self {
             font_size,
+            palette: Palette::from(&Theme::default()),
             vault: Vault::default(),
             sources: HashMap::new(),
             entries: HashMap::new(),
@@ -177,8 +199,17 @@ impl ImageStore {
         }
     }
 
+    pub fn set_palette(&mut self, palette: Palette) {
+        if self.palette != palette {
+            self.palette = palette;
+            self.sources.retain(|target, _| !target.is_stale(palette));
+            self.entries.retain(|key, _| !key.is_stale(palette));
+        }
+    }
+
     pub fn request(&mut self, source: &ImageSource, note_dir: &Path) {
-        if let Entry::Vacant(slot) = self.sources.entry(Target::new(source, note_dir)) {
+        let target = Target::new(source, note_dir, self.palette);
+        if let Entry::Vacant(slot) = self.sources.entry(target) {
             let _ = self.decode_jobs.send(LoadRequest {
                 target: slot.key().clone(),
                 vault: self.vault.clone(),
@@ -242,7 +273,7 @@ impl ImageStore {
 
     pub fn entry(&self, source: &ImageSource, note_dir: &Path) -> ImageEntry {
         self.sources
-            .get(&Target::new(source, note_dir))
+            .get(&Target::new(source, note_dir, self.palette))
             .cloned()
             .unwrap_or(ImageEntry::Loading)
     }
@@ -318,14 +349,20 @@ fn resolve(target: &Target, vault: &Vault) -> Option<ImageKey> {
     }
 }
 
-fn load_image(key: &ImageKey, agent: &ureq::Agent) -> Option<DynamicImage> {
-    let image = image::load_from_memory(&read_bytes(key, agent)?).ok()?;
+fn load_image(key: &ImageKey, agent: &ureq::Agent, cell: Size) -> Option<DynamicImage> {
+    let image = match key {
+        ImageKey::Diagram { source, palette } => diagram::draw(source, *palette, cell)?.into(),
+        ImageKey::Path(_) | ImageKey::Url(_) => {
+            image::load_from_memory(&read_bytes(key, agent)?).ok()?
+        }
+    };
     Some(downscale(image, MAX_IMAGE_DIM))
 }
 
 fn read_bytes(key: &ImageKey, agent: &ureq::Agent) -> Option<Vec<u8>> {
     match key {
         ImageKey::Path(path) => fs::read(path).ok(),
+        ImageKey::Diagram { .. } => None,
         ImageKey::Url(url) => agent
             .get(url)
             .call()

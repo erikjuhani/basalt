@@ -45,6 +45,7 @@ use crate::{
         self, symbol::Symbols, Config, Keystroke, LineNumbers, NoteEditorMode, TabsSync, Theme,
     },
     debug_log::{self, DebugLogModal, DebugLogModalState, LogLevel},
+    diagram::{self, Palette},
     explorer::{self, Explorer, ExplorerState, Item, Visibility},
     header::Header,
     help_modal::{self, HelpModal, HelpModalState},
@@ -373,6 +374,7 @@ fn render_image_placeholder(area: Rect, buf: &mut Buffer, key: &ImageKey) {
             .unwrap_or("image")
             .to_string(),
         ImageKey::Url(url) => url.clone(),
+        ImageKey::Diagram { .. } => "diagram".to_string(),
     };
 
     Paragraph::new(Line::from(format!("image: {label}")))
@@ -1052,6 +1054,7 @@ impl<'a> App<'a> {
 
         // Off the main thread: compiling every grammar would stall the first layout.
         std::thread::spawn(note_editor::highlight::preload);
+        std::thread::spawn(diagram::preload);
 
         let version = stylized_text::stylize(VERSION, FontStyle::Script);
         let size = terminal.size()?;
@@ -1285,6 +1288,7 @@ impl<'a> App<'a> {
             return;
         };
         editor.set_image_meta(store.font_size(), config.image_max_height);
+        store.set_palette(Palette::from(&state.theme));
 
         let sources = ast::image_sources(&editor.ast_nodes);
         sources
@@ -1292,7 +1296,10 @@ impl<'a> App<'a> {
             .for_each(|source| store.request(source, &note_dir));
         let entries = sources
             .into_iter()
-            .map(|source| (source.clone(), store.entry(source, &note_dir)))
+            .map(|source| {
+                let entry = store.entry(&source, &note_dir);
+                (source, entry)
+            })
             .collect();
         editor.set_image_entries(entries);
         store.retain_sizes(
