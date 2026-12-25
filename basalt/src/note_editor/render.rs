@@ -13,7 +13,7 @@ use crate::{
     image::ImageKey,
     motion,
     note_editor::{
-        ast::{self, SourceRange},
+        ast::{self, ImageSource, SourceRange},
         highlight::{self, Token},
         rich_text::{self, RichText},
         text_wrap::wrap_preserve_trailing,
@@ -1025,6 +1025,14 @@ pub fn code_block<'a>(
         ..
     } = *context;
     // Extend the background by the horizontal scroll so it still spans the viewport when panned.
+    let diagram = matches!(option, RenderStyle::Visual | RenderStyle::Reader)
+        .then(|| ImageSource::mermaid(lang, text))
+        .flatten()
+        .map(|source| context.images.placement(&source, None, max_width));
+    if let Some(Placement::Image { key, size }) = diagram {
+        return image(size, source_range, key);
+    }
+
     let fill_width = max_width + horizontal_offset;
     let code_bg = theme.code_bg;
     let lines = match option {
