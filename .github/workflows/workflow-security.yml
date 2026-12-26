@@ -46,7 +46,7 @@ jobs:
           annotations: true
           advanced-security: false
           persona: "pedantic"
-          version: 1.32.0
+          version: 1.33.1
           min-severity: "low"
           inputs: |
               .github/workflows/
