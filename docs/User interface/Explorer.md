@@ -2,7 +2,7 @@ The Explorer is the sidebar pane on the left side, displaying folders and notes 
 
 ![[explorer.avif]]
 
-Use `j`/`k` or arrow keys to move through the file list and `Enter` to open a note in the [[Note editor]]. You can sort the list with `s`, resize the pane with `h`/`l` and rename notes or directories with `r` (press `i` in the rename dialog to start typing).
+Use `j`/`k` or arrow keys to move through the file list and `Enter` to open a note in the [[Note editor]]. You can sort the list with `s`, resize the pane with `h`/`l` and rename notes or directories with `r` (press `i` in the rename dialog to start typing). Press `Space` then `x` to [[Files and Folders|delete]] the selected note.
 
 ## Key mappings
 
@@ -15,6 +15,7 @@ Use `j`/`k` or arrow keys to move through the file list and `Enter` to open a no
 | `n`               | Create new untitled note             |
 | `N`               | Create new untitled folder           |
 | `r`               | Rename selected note or directory    |
+| `<leader>x`       | Delete selected note                 |
 | `t`               | Toggle explorer pane                 |
 | `h` / `←`         | Hide pane (stepped)                  |
 | `l` / `→`         | Expand pane (stepped)                |

@@ -194,8 +194,15 @@ impl ExplorerState {
         if let Some(index) = cursor.as_deref().and_then(|path| self.index_of(path)) {
             self.list_state.select(Some(index));
         }
-        self.selected_item_index = picked.as_deref().and_then(|path| self.index_of(path));
-        self.selected_item_path = picked;
+        self.set_picked(picked);
+        // The cursor may point past the end when its item is gone.
+        self.next(0);
+    }
+
+    /// Marks the note at `path` as picked without moving the cursor.
+    pub fn set_picked(&mut self, path: Option<PathBuf>) {
+        self.selected_item_index = path.as_deref().and_then(|path| self.index_of(path));
+        self.selected_item_path = path;
     }
 
     fn rebuild(&mut self, entries: Vec<VaultEntry>) {

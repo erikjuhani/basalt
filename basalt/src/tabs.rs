@@ -198,6 +198,27 @@ impl<'a> Tabs<'a> {
         }
     }
 
+    /// Closes the tab at `path` and keeps the focus on the active tab when that is another one.
+    pub fn close(&mut self, path: &Path) {
+        match self.index_of(path) {
+            Some(index) if index == self.active => self.close_active(),
+            Some(index) => {
+                self.tabs.remove(index);
+                if index < self.active {
+                    self.active -= 1;
+                }
+            }
+            None => {}
+        }
+    }
+
+    /// Saves the tab at `path` when it has unsaved changes.
+    pub fn save_if_modified(&mut self, path: &Path) -> io::Result<()> {
+        self.tab_mut(path)
+            .filter(|tab| tab.editor.modified())
+            .map_or(Ok(()), Tab::save)
+    }
+
     pub fn autosave_active(&mut self) -> Option<io::Result<PathBuf>> {
         self.tabs.get_mut(self.active).and_then(Tab::autosave)
     }
@@ -347,6 +368,24 @@ mod tests {
         tabs.close_active();
         assert!(tabs.is_empty());
         assert_eq!(tabs.active_note(), None);
+    }
+
+    #[test]
+    fn close_keeps_focus_on_the_active_tab() {
+        let mut tabs = Tabs::default();
+        tabs.open(tab("a"));
+        tabs.open(tab("b"));
+        tabs.open(tab("c"));
+        tabs.prev();
+
+        tabs.close(Path::new("/vault/a.md"));
+        assert_eq!(tabs.active_note().map(SelectedNote::name), Some("b"));
+        tabs.close(Path::new("/vault/c.md"));
+        assert_eq!(tabs.active_note().map(SelectedNote::name), Some("b"));
+        tabs.close(Path::new("/vault/missing.md"));
+        assert_eq!(tabs.len(), 1);
+        tabs.close(Path::new("/vault/b.md"));
+        assert!(tabs.is_empty());
     }
 
     #[test]

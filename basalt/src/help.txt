@@ -88,6 +88,7 @@ INTERFACE
       ‹Shift+Tab› Switch to previous pane
 
       ‹Leader›‹s› Search notes across the vault
+      ‹Leader›‹x› Move selected note to the vault's .trash
       ‹Leader›‹v› Toggle vault selector modal
       ‹Leader›‹t› Toggle theme selector (previews themes live)
       ‹Ctrl+B›    Toggle explorer panel visibility
@@ -268,8 +269,8 @@ CONFIGURATION
   EXPLORER COMMANDS:
     explorer_up, explorer_down, explorer_open, explorer_sort, explorer_toggle,
     explorer_new_untitled_note, explorer_new_untitled_folder,
-    explorer_toggle_input_rename, explorer_switch_pane, explorer_scroll_up_one,
-    explorer_scroll_down_one, explorer_scroll_up_half_page,
+    explorer_toggle_input_rename, explorer_delete, explorer_switch_pane,
+    explorer_scroll_up_one, explorer_scroll_down_one, explorer_scroll_up_half_page,
     explorer_scroll_down_half_page
 
   OUTLINE COMMANDS:
@@ -320,6 +321,7 @@ FEATURES
   • Sort notes alphabetically
   • Create new notes and folders from the explorer
   • Rename notes and directories from the explorer
+  • Delete notes from the explorer
   • Input modal with text editing for interactive operations
   • Built-in editor for note modification
   • Multiple editor modes: View mode for reading, Edit mode for changes

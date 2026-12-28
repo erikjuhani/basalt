@@ -10,7 +10,7 @@ pub use state::ExplorerState;
 pub use state::Sort;
 pub use state::Visibility;
 
-use std::{marker::PhantomData, path::PathBuf};
+use std::{marker::PhantomData, path::PathBuf, time::Duration};
 
 use ratatui::{
     buffer::Buffer,
@@ -27,6 +27,7 @@ use crate::config::{Symbols, Theme};
 use crate::input;
 use crate::input::InputModalConfig;
 use crate::outline;
+use crate::toast::{self, Toast};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Message {
@@ -38,6 +39,7 @@ pub enum Message {
     Toggle,
     ToggleOutline,
     ToggleInputRename,
+    Delete,
     HidePane,
     ExpandPane,
     SwitchPaneNext,
@@ -108,6 +110,14 @@ pub fn update<'a>(
                     callback,
                 })));
             }
+        }
+        Message::Delete => {
+            return match state.current_item()? {
+                Item::File { note, .. } => Some(AppMessage::DeleteNote(note.clone())),
+                Item::Directory { .. } => Some(AppMessage::Toast(toast::Message::Create(
+                    Toast::info("Only notes can be deleted", Duration::from_secs(2)),
+                ))),
+            };
         }
         Message::Open => {
             if state.open().is_some_and(|v| v) {
@@ -296,6 +306,33 @@ mod tests {
     use basalt_core::obsidian::{Note, VaultEntry};
     use insta::assert_snapshot;
     use ratatui::{backend::TestBackend, Terminal};
+
+    #[test]
+    fn delete_targets_the_note_under_the_cursor() {
+        let note = |name: &str| Note::new_unchecked(name, Path::new(&format!("{name}.md")));
+        let entries = vec![VaultEntry::File(note("a")), VaultEntry::File(note("b"))];
+        let mut state = ExplorerState::new("Test", entries, &Symbols::unicode());
+        state.select();
+        state.next(1);
+
+        let message = update(&Message::Delete, Size::new(80, 20), &mut state);
+
+        assert_eq!(message, Some(AppMessage::DeleteNote(note("b"))));
+    }
+
+    #[test]
+    fn delete_leaves_directories_alone() {
+        let entries = vec![VaultEntry::Directory {
+            name: "dir".into(),
+            path: "dir".into(),
+            entries: vec![],
+        }];
+        let mut state = ExplorerState::new("Test", entries, &Symbols::unicode());
+
+        let message = update(&Message::Delete, Size::new(80, 20), &mut state);
+
+        assert!(matches!(message, Some(AppMessage::Toast(_))));
+    }
 
     #[test]
     fn test_toggle_input_rename_position_accounts_for_scroll_offset() {

@@ -50,6 +50,7 @@ pub(crate) enum Command {
     ExplorerNewUntitledNote,
     ExplorerNewUntitledFolder,
     ExplorerToggleInputRename,
+    ExplorerDelete,
     ExplorerToggleOutline,
     ExplorerSwitchPaneNext,
     ExplorerSwitchPanePrevious,
@@ -197,6 +198,7 @@ fn str_to_command(s: &str) -> Option<Command> {
         "explorer_new_untitled_folder" => Some(Command::ExplorerNewUntitledFolder),
         "explorer_toggle_outline" => Some(Command::ExplorerToggleOutline),
         "explorer_toggle_input_rename" => Some(Command::ExplorerToggleInputRename),
+        "explorer_delete" => Some(Command::ExplorerDelete),
         "explorer_switch_pane_next" => Some(Command::ExplorerSwitchPaneNext),
         "explorer_hide_pane" => Some(Command::ExplorerHidePane),
         "explorer_expand_pane" => Some(Command::ExplorerExpandPane),
@@ -396,6 +398,7 @@ impl From<Command> for Message<'_> {
             Command::ExplorerToggleInputRename => {
                 Message::Explorer(explorer::Message::ToggleInputRename)
             }
+            Command::ExplorerDelete => Message::Explorer(explorer::Message::Delete),
             Command::ExplorerHidePane => Message::Explorer(explorer::Message::HidePane),
             Command::ExplorerExpandPane => Message::Explorer(explorer::Message::ExpandPane),
             Command::ExplorerSwitchPaneNext => Message::Explorer(explorer::Message::SwitchPaneNext),

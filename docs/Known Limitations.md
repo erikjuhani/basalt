@@ -13,7 +13,7 @@ This page documents current limitations and features not yet implemented.
 
 ## File operations
 
-- Deleting notes or folders is not supported
+- Deleting folders is not supported
 - Moving notes or folders is not supported
 - Copying notes or folders is not supported
 
