@@ -75,6 +75,7 @@ turns `Space v` into `,v`, `Space d` into `,d`, and binds `,f` on top.
 | `<leader>d`     | Toggle debug log overlay      |
 | `<leader>e`     | Open the note in `vi`         |
 | `<leader>o`     | Open the note in Obsidian     |
+| `<leader>x`     | Delete the selected note ([[Explorer]] only) |
 
 The leader may be any key, including a modified one (`leader = "ctrl+w"`) or a
 sequence (`leader = "gs"`), and it may appear more than once in a binding
@@ -114,6 +115,7 @@ error.
 | `explorer_toggle`                | Toggle explorer pane                           |
 | `explorer_toggle_outline`        | Toggle outline pane                            |
 | `explorer_toggle_input_rename`   | Open rename dialog for selected item           |
+| `explorer_delete`                | Move selected note to the vault's `.trash`     |
 | `explorer_new_untitled_note`     | Create a new untitled note                     |
 | `explorer_new_untitled_folder`   | Create a new untitled folder                   |
 | `explorer_hide_pane`             | Hide pane (stepped)                            |

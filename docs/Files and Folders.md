@@ -43,6 +43,12 @@ When renaming a note, all wiki-links referencing that note are automatically upd
 
 ![[rename.avif]]
 
+## Deleting
+
+Select a note in the [[Explorer]] and press `Space` then `x` to delete it. [[Basalt]] does not ask for confirmation. It moves the note to the `.trash` folder in the vault, together with any unsaved changes, and closes its tab.
+
+To restore a note, move its file out of `.trash` with your file manager or a shell. The [[Explorer]] does not show `.trash`, because it is a hidden folder.
+
 ## Opening a single file
 
 You can open one markdown file without a vault. Pass the file path to [[Basalt]]:
@@ -75,6 +81,6 @@ The sandbox does not need Obsidian.
 
 The following file operations are not yet supported:
 
-- Deleting notes or folders
+- Deleting folders
 - Moving notes or folders
 - Copying notes or folders

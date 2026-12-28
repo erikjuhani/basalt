@@ -185,6 +185,7 @@ pub enum Message<'a> {
     RescanVault(Vec<VaultEntry>),
     CreateUntitledNote,
     CreateUntitledFolder,
+    DeleteNote(Note),
     OpenVault(&'a Vault),
     SelectNote(SelectedNote),
     JumpToLine {
@@ -688,6 +689,47 @@ fn close_tab(state: &mut AppState, config: &Config) {
     sync_explorer_to_active_tab(state);
     rebuild_outline(state, config);
     state.workspace_dirty = true;
+}
+
+/// Moves a note to the vault's `.trash` folder and closes its tab. Unsaved changes are written
+/// first, so that the trashed file is complete.
+fn delete_note(state: &mut AppState, config: &Config, note: Note) {
+    let path = note.path().to_path_buf();
+
+    if let Err(error) = state.tabs.save_if_modified(&path) {
+        error!(?error, "failed to save note before deleting it");
+        state
+            .toasts
+            .push(Toast::error("Failed to save note", Duration::from_secs(2)));
+        return;
+    }
+
+    if let Err(error) = state.vault.trash(VaultEntry::File(note)) {
+        error!(?error, "failed to delete note");
+        state.toasts.push(Toast::error(
+            "Failed to delete note",
+            Duration::from_secs(2),
+        ));
+        return;
+    }
+
+    info!(path = %path.display(), "moved note to trash");
+    state.tabs.close(&path);
+    hydrate_active_tab(state, config);
+    focus_active_editor(state);
+    rebuild_outline(state, config);
+    state.workspace_dirty = true;
+
+    state.explorer.refresh_entries(state.vault.entries());
+    let active = state
+        .tabs
+        .active_note()
+        .map(|note| note.path().to_path_buf());
+    state.explorer.set_picked(active);
+    state.toasts.push(Toast::success(
+        "Note moved to trash",
+        Duration::from_secs(2),
+    ));
 }
 
 fn resolve_unsaved<'a>(
@@ -1574,6 +1616,7 @@ impl<'a> App<'a> {
                     }
                 }
             }
+            Message::DeleteNote(note) => delete_note(state, config, note),
             Message::SetActivePane(active_pane) => {
                 let active_pane = match (state.workspace, active_pane) {
                     (Workspace::File, ActivePane::Explorer) => match state.active_pane {
@@ -2082,6 +2125,38 @@ mod tests {
             });
         }
         state
+    }
+
+    #[test]
+    fn deleting_a_note_moves_it_to_trash_and_keeps_the_open_note() {
+        let dir = Sandbox::empty().unwrap();
+        for name in ["a", "b", "c"] {
+            fs::write(dir.path().join(format!("{name}.md")), "").unwrap();
+        }
+        let mut state = state_with_edited_tabs(dir.path(), &["c", "a"]);
+        state.vault = dir.vault();
+        state.explorer = ExplorerState::new("", state.vault.entries(), &Symbols::unicode());
+        state.explorer.next(2);
+        let Some(Item::File { note, .. }) = state.explorer.current_item().cloned() else {
+            panic!("expected a note");
+        };
+
+        delete_note(&mut state, &config(false), note);
+
+        assert!(!dir.path().join("c.md").exists());
+        assert_eq!(
+            fs::read_to_string(dir.path().join(".trash/c.md")).unwrap(),
+            "c",
+            "unsaved changes should reach the trashed file"
+        );
+        assert!(dir.path().join("a.md").exists());
+        assert_eq!(state.tabs.len(), 1);
+        assert_eq!(state.tabs.active_note().map(SelectedNote::name), Some("a"));
+        assert_eq!(
+            state.explorer.current_item().map(Item::name),
+            Some("b"),
+            "the cursor should stay on an existing item"
+        );
     }
 
     #[test]
