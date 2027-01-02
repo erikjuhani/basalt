@@ -493,6 +493,33 @@ mod tests {
     }
 
     #[test]
+    fn a_drawn_mermaid_block_shows_as_an_image_and_otherwise_as_code() {
+        let source = "graph TD\n  a --> b\n";
+        let content = format!("Text.\n\n```mermaid\n{source}```\n");
+        let mut state =
+            NoteEditorState::new(&content, "Test", Path::new("test.md"), &Symbols::unicode());
+        state.set_image_meta(Size::new(10, 20), ImageMaxHeight::try_from(0.8).unwrap());
+        state.resize_viewport(Size::new(40, 20));
+        assert!(state.virtual_document.image_placements().is_empty());
+
+        let mermaid = ImageSource::Mermaid(source.to_string());
+        let entry = ImageEntry::Decoded {
+            key: ImageKey::Path(Path::new("/diagram").to_path_buf()),
+            size: PixelSize {
+                width: 100,
+                height: 200,
+            },
+        };
+        state.set_image_entries(HashMap::from([(mermaid.clone(), entry)]));
+        state.update_layout();
+        assert_eq!(state.virtual_document.image_placements().len(), 1);
+
+        state.set_image_entries(HashMap::from([(mermaid, ImageEntry::Failed)]));
+        state.update_layout();
+        assert!(state.virtual_document.image_placements().is_empty());
+    }
+
+    #[test]
     fn scrolls_to_reveal_a_trailing_image() {
         let content = indoc! { r#"# Title
 

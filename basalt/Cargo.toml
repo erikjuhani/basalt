@@ -45,6 +45,8 @@ tree-sitter-yaml = "0.7.2"
 tree-sitter-c = "0.24.2"
 tempfile = "=3.27.0"
 ratatui-image = { version = "11", default-features = false, features = ["crossterm"] }
+mermaid-rs-renderer = { version = "0.3.1", default-features = false }
+resvg = "0.47.0"
 ureq = "3.3.0"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 

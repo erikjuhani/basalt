@@ -148,6 +148,16 @@ pub enum ImageSource {
     Embed(String),
     Path(String),
     Url(String),
+    /// The source of a fenced `mermaid` code block, drawn as a diagram.
+    Mermaid(String),
+}
+
+impl ImageSource {
+    pub fn mermaid(lang: Option<&str>, text: &RichText) -> Option<Self> {
+        lang.and_then(|lang| lang.split_whitespace().next())
+            .filter(|lang| *lang == "mermaid")
+            .map(|_| Self::Mermaid(text.plain_text().into_owned()))
+    }
 }
 
 /// Obsidian `|width` or `|widthxheight`, in pixels.
@@ -293,11 +303,14 @@ impl Node {
     }
 }
 
-pub fn image_sources(nodes: &[Node]) -> Vec<&ImageSource> {
+pub fn image_sources(nodes: &[Node]) -> Vec<ImageSource> {
     nodes
         .iter()
         .flat_map(|node| match node {
-            Node::Image { source, .. } => vec![source],
+            Node::Image { source, .. } => vec![source.clone()],
+            Node::CodeBlock { lang, text, .. } => ImageSource::mermaid(lang.as_deref(), text)
+                .into_iter()
+                .collect(),
             node => image_sources(node.children()),
         })
         .collect()
@@ -483,4 +496,24 @@ pub fn rich_text_to_sexp(rich_text: &RichText, indent_level: usize) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::note_editor::parser;
+
+    #[test]
+    fn a_mermaid_block_is_an_image_source_and_other_code_is_not() {
+        let nodes = parser::from_str(
+            "![[a.png]]\n\n```mermaid title\ngraph TD\n  a --> b\n```\n\n```rust\nfn main() {}\n```\n",
+        );
+        assert_eq!(
+            image_sources(&nodes),
+            [
+                ImageSource::Embed("a.png".into()),
+                ImageSource::Mermaid("graph TD\n  a --> b\n".into()),
+            ]
+        );
+    }
 }

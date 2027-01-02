@@ -14,6 +14,33 @@ The maximum image height is a fraction of the viewport height, set with `image_m
 
 Add `|width` or `|widthxheight` to size an image in pixels, matching Obsidian: `![[banner.png|200]]` or `![alt|200](path)`. Sizes are scaled for the display so they match Obsidian's on-screen size.
 
+## Mermaid diagrams
+
+A fenced `mermaid` code block renders as a diagram image, like an inline image. Basalt draws the diagram with [mermaid-rs-renderer](https://github.com/1jehuang/mermaid-rs-renderer) and needs no Mermaid install.
+
+````md
+```mermaid
+flowchart LR
+  A[Draft] --> B{Ready?}
+  B -->|yes| C([Publish])
+  B -. no .-> A
+```
+````
+
+Basalt draws these diagram types:
+
+- Flowchart (`flowchart` or `graph`), sequence, class and state diagrams
+- ER diagrams, pie charts, XY charts, quadrant charts and Sankey diagrams
+- Gantt charts, timelines, user journeys and Kanban boards
+- C4, block, architecture and requirement diagrams
+- Mindmaps, Git graphs, ZenUML, packet, radar and treemap diagrams
+
+The diagram text has the height of the editor text. The diagram takes its colours from the theme. If the theme uses a named colour or the terminal default, Basalt asks the terminal for the matching RGB value at startup. If the terminal does not answer, Basalt uses a standard palette.
+
+The renderer measures text with a font of the system. It keeps a copy of that font in `mmdr/font-cache` under `$XDG_CACHE_HOME`, or under `~/.cache` if that variable is not set.
+
+If the renderer cannot read the block, the block stays a code block. When the cursor is on the block in the edit view, the block shows its source.
+
 ## Key mappings
 
 | Mapping           | Description                          |

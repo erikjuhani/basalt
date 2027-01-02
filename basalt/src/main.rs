@@ -1,4 +1,5 @@
 use clap::Parser;
+use std::time::Duration;
 
 use basalt_core::obsidian::{self, Error, Vault};
 use basalt_tui::{
@@ -6,6 +7,7 @@ use basalt_tui::{
     cli::Cli,
     debug_log,
     sandbox::Sandbox,
+    terminal_colors::TerminalColors,
 };
 use ratatui::crossterm::{cursor::SetCursorStyle, execute};
 use ratatui_image::picker::Picker;
@@ -60,6 +62,8 @@ fn main() -> Result<(), Error> {
 
     let picker = Picker::from_query_stdio().unwrap_or_else(|_| Picker::halfblocks());
 
+    let terminal_colors = TerminalColors::query(Duration::from_millis(200));
+
     let terminal = ratatui::init();
 
     // Only a main-thread panic restores the terminal; other threads catch theirs.
@@ -82,6 +86,7 @@ fn main() -> Result<(), Error> {
         theme_override: cli.theme,
         obsidian_config_error,
         picker,
+        terminal_colors,
     });
 
     let _ = execute!(std::io::stdout(), SetCursorStyle::DefaultUserShape);
